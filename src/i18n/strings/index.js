@@ -11,6 +11,7 @@ import trips from './trips';
 import wallet from './wallet';
 import account from './account';
 import notifications from './notifications';
+import payments from './payments';
 
 export const strings = {
     ...shell,
@@ -25,4 +26,5 @@ export const strings = {
     wallet,
     account,
     notifications,
+    payments,
 };

@@ -42,6 +42,7 @@ const lazyPage = (load, name, fallback = 'page') => {
 
 const Login = lazyPage(() => import('./pages/auth/Login'), 'Login', 'screen');
 const Register = lazyPage(() => import('./pages/auth/Register'), 'Register', 'screen');
+const PaymentReturn = lazyPage(() => import('./pages/public/PaymentReturn'), 'PaymentReturn', 'screen');
 const AppLayout = lazyPage(() => import('./components/layout/AppLayout'), 'default', 'screen');
 const DashboardWrapper = lazyPage(() => import('./pages/common/DashboardWrapper'), 'DashboardWrapper');
 const CreateShipment = lazyPage(() => import('./pages/shipper/CreateShipment'), 'CreateShipment');
@@ -76,6 +77,9 @@ function App() {
         {/* Auth Routes */}
         <Route path="/login" element={<Login />}/>
         <Route path="/register" element={<Register />}/>
+
+        {/* MyFatoorah sends the payer back here (INTEGRATION.md §19) */}
+        <Route path="/payment/return" element={<PaymentReturn />}/>
 
         {/* App Routes (Shipper & Carrier) */}
         <Route element={<WithMaps />}>

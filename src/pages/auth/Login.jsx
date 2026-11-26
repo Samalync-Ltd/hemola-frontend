@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useT, usePageTitle } from '../../i18n';
 import { LanguageSwitch } from '../../components/common/LanguageSwitch';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import styles from './Auth.module.css';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
@@ -9,8 +9,14 @@ import { authService } from '../../services/api';
 import { toUserMessage } from '../../utils/errors';
 import { ForgotPasswordModal } from '../../components/auth/ForgotPasswordModal';
 
+// Where to go after signing in: `?next=` when it is a path on this site
+// (e.g. the payment return page), never another site.
+const safeNext = (value) => (value && value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/\\') ? value : '/app');
+
 export const Login = () => {
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
+    const next = safeNext(searchParams.get('next'));
     const { t } = useT();
     usePageTitle('auth.login.pageTitle');
     const [role, setRole] = useState('SHIPPER');
@@ -65,7 +71,7 @@ export const Login = () => {
             } else if (user.accountStatus === 'REJECTED') {
               setError(user.rejectReason ? t('auth.login.rejectedWithReason', { reason: user.rejectReason }) : t('auth.login.rejected'));
             } else {
-              navigate('/app');
+              navigate(next);
             }
         }
         catch (err) {

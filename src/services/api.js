@@ -6,7 +6,8 @@ import {
     firebaseWalletService,
     firebaseNotificationService,
     firebaseUserService,
-    firebaseCatalogService
+    firebaseCatalogService,
+    firebasePaymentService
 } from './firebase-services';
 
 // Every screen talks to the real hemooltak-backend (Firebase) — there is no
@@ -20,3 +21,4 @@ export const walletService = firebaseWalletService;
 export const notificationService = firebaseNotificationService;
 export const userService = firebaseUserService;
 export const catalogService = firebaseCatalogService;
+export const paymentService = firebasePaymentService;

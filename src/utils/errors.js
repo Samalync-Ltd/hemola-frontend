@@ -56,6 +56,8 @@ const reasonMessage = (reason, details = {}) => {
                 ? t('errors.reason.INSUFFICIENT_BALANCE_amounts', { availableBalance: amount(details.availableBalance), required: amount(needed) })
                 : t('errors.reason.INSUFFICIENT_BALANCE');
         }
+        case 'PAYMENT_AMOUNT_OUT_OF_RANGE':
+            return t('errors.reason.PAYMENT_AMOUNT_OUT_OF_RANGE', { min: amount(details.min ?? 100), max: amount(details.max ?? 50000) });
         // Platform setup — should never reach a user (§18).
         case 'PLATFORM_NOT_CONFIGURED':
         case 'PHONE_LOGIN_UNAVAILABLE':

@@ -965,6 +965,35 @@ export const firebaseWalletService = {
     },
 };
 
+// --- PAYMENT SERVICE (INTEGRATION.md §19) ---
+export const firebasePaymentService = {
+    /** Whether someone is signed in, once Firebase has restored the session. */
+    isSignedIn: async () => {
+        await auth.authStateReady();
+        return Boolean(auth.currentUser);
+    },
+    /**
+     * The backend asks MyFatoorah itself and returns `{ status, amount, currency }`.
+     * This is the only source of a payment's status — never the return URL.
+     */
+    checkPayment: async (paymentId) => {
+        const { data } = await call('checkPayment')({ paymentId });
+        return data;
+    },
+    /**
+     * The MyFatoorah page to try a FAILED payment again on (§19: the same page
+     * works while it is valid), or null once it has expired.
+     */
+    getRetryUrl: async (paymentId) => {
+        const snap = await getDoc(doc(db, 'payments', paymentId));
+        if (!snap.exists()) return null;
+        const { paymentUrl, expiresAt } = snap.data();
+        const expiry = expiresAt?.toDate?.();
+        if (!paymentUrl || (expiry && expiry.getTime() <= Date.now())) return null;
+        return paymentUrl;
+    },
+};
+
 // --- NOTIFICATION SERVICE ---
 // The backend writes every notification to users/{uid}/notifications with
 // its Arabic title/body already rendered (INTEGRATION.md §17); that inbox
