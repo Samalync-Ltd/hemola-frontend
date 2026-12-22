@@ -45,6 +45,10 @@ export default {
 
     register: {
         pageTitle: { ar: 'إنشاء حساب | حمولتك', en: 'Create account | Hemooltak' },
+        consent: { ar: 'أوافق على {terms} و{privacy}', en: 'I agree to the {terms} and the {privacy}' },
+        consentTerms: { ar: 'الشروط والأحكام', en: 'Terms and Conditions' },
+        consentPrivacy: { ar: 'سياسة الخصوصية', en: 'Privacy Policy' },
+        consentRequired: { ar: 'يجب الموافقة على الشروط والأحكام وسياسة الخصوصية لإنشاء الحساب', en: 'You must agree to the Terms and Conditions and the Privacy Policy to create an account.' },
         chooseRole: { ar: 'يرجى اختيار نوع الحساب', en: 'Please choose an account type.' },
         chooseAccountType: { ar: 'يرجى اختيار نوع صاحب الحساب', en: 'Please choose who the account is for.' },
         enterCompanyName: { ar: 'يرجى إدخال اسم الشركة', en: 'Please enter the company name.' },

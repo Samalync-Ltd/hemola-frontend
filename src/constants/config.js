@@ -8,3 +8,12 @@ export const PROFILE_UPDATED_EVENT = 'hemooltak:profile-updated';
  * Authentication › Settings › Authorized domains.
  */
 export const AUTH_EMAIL_CONTINUE_URL = 'https://hemooltak-sa.com/login';
+
+/**
+ * The version of the Terms and Privacy Policy the user agrees to at sign-up.
+ * Sent to signUp as `termsVersion` only once the backend stores it: until
+ * then signUp ignores the field, so SEND_TERMS_VERSION stays false.
+ * Change TERMS_VERSION when the client approves a new legal text.
+ */
+export const TERMS_VERSION = '2026-12';
+export const SEND_TERMS_VERSION = false;

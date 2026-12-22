@@ -15,7 +15,7 @@ import { LanguageSwitch } from '../../components/common/LanguageSwitch';
 
 export const Register = () => {
     const navigate = useNavigate();
-    const { t, lang } = useT();
+    const { t, rich, lang } = useT();
     usePageTitle('auth.register.pageTitle');
     const [step, setStep] = useState(1);
     
@@ -37,12 +37,15 @@ export const Register = () => {
     
     const [errors, setErrors] = useState({});
     const [isLoading, setIsLoading] = useState(false);
+    const [consent, setConsent] = useState(false);
 
     const handleTextChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
     const handleFileChange = (name, file) => {
         setFiles(f => ({ ...f, [name]: file }));
         setErrors(e => ({ ...e, [name]: null }));
     };
+
+    const isLastStep = (role === 'SHIPPER' && step === 4) || (role === 'CARRIER' && step === 5);
 
     const validateStep = () => {
         const newErrors = {};
@@ -94,6 +97,9 @@ export const Register = () => {
             if (!files.operatingCard) { newErrors.operatingCard = t('common.required'); isValid = false; }
             if (!files.registration) { newErrors.registration = t('common.required'); isValid = false; }
         }
+
+        // The last step sends the form: it needs the user's consent.
+        if (isLastStep && !consent) { newErrors.consent = t('auth.register.consentRequired'); isValid = false; }
 
         setErrors(newErrors);
 
@@ -279,6 +285,28 @@ export const Register = () => {
                 {t('auth.backToSignIn')}
               </Button>
             </div>)}
+
+          {isLastStep && (
+            <div style={{ marginTop: 24 }}>
+              <label style={{ display: 'flex', alignItems: 'flex-start', gap: 10, fontSize: 14, cursor: 'pointer', textAlign: 'start' }}>
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  onChange={(e) => { setConsent(e.target.checked); setErrors(er => ({ ...er, consent: null })); }}
+                  aria-invalid={Boolean(errors.consent)}
+                  aria-describedby={errors.consent ? 'consent-error' : undefined}
+                  style={{ width: 18, height: 18, marginTop: 2, flexShrink: 0, accentColor: 'var(--color-primary)' }}
+                />
+                <span>
+                  {rich('auth.register.consent', {
+                    terms: <a href="/terms" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-primary)', fontWeight: 600 }}>{t('auth.register.consentTerms')}</a>,
+                    privacy: <a href="/privacy" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--color-primary)', fontWeight: 600 }}>{t('auth.register.consentPrivacy')}</a>,
+                  })}
+                </span>
+              </label>
+              {errors.consent && <span id="consent-error" role="alert" style={{ display: 'block', marginTop: 6, color: 'var(--color-error)', fontSize: 13, textAlign: 'start' }}>{errors.consent}</span>}
+            </div>
+          )}
 
           {errors.form && (
             <div role="alert" style={{ marginTop: 24, padding: '12px 16px', borderRadius: 8, color: 'var(--color-error)', backgroundColor: 'rgba(239, 68, 68, 0.08)', border: '1px solid var(--color-error)' }}>
