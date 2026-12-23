@@ -123,6 +123,7 @@ export const Register = () => {
         try {
             const payload = {
                 role, accountType, ...formData,
+                termsAccepted: consent,
                 // Account-level documents only — the truck's two papers
                 // belong to the truck record below, not to users/{uid}/documents.
                 files: Object.fromEntries(Object.values(DOCUMENT_KEYS).filter(k => files[k]).map(k => [k, files[k]])),

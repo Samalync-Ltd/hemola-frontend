@@ -19,7 +19,7 @@ import { httpsCallable } from 'firebase/functions';
 import { TripStage } from '../constants/enums';
 import { normalizeSaudiPhone } from '../utils/validators';
 import { DOCUMENT_KEYS } from '../constants/documentKeys';
-import { AUTH_EMAIL_CONTINUE_URL, TERMS_VERSION, SEND_TERMS_VERSION } from '../constants/config';
+import { AUTH_EMAIL_CONTINUE_URL, TERMS_VERSION } from '../constants/config';
 import { userError } from '../utils/errors';
 
 // Every Cloud Function below is documented in hemooltak-backend/INTEGRATION.md
@@ -170,7 +170,8 @@ export const firebaseAuthService = {
             ...(payload.city ? { city: payload.city } : {}),
             ...(isCompany ? { companyName: payload.companyName } : {}),
             ...(payload.commercialRegister ? { commercialRegister: payload.commercialRegister } : {}),
-            ...(SEND_TERMS_VERSION ? { termsVersion: TERMS_VERSION } : {}),
+            // Only with the consent box ticked (the form requires it).
+            ...(payload.termsAccepted === true ? { termsVersion: TERMS_VERSION } : {}),
         });
         const uid = signUpRes.data.uid;
 
