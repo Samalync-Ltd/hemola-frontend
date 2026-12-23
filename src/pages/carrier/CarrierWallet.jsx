@@ -9,7 +9,8 @@ import { walletService, authService } from '../../services/api';
 import { TransactionType } from '../../constants/enums';
 import { Loader } from '../../components/common/Loader';
 import { formatDateTime, formatMoney, displayAmount } from '../../utils/format';
-import { transactionDescription } from '../../utils/transactions';
+import { transactionDescription, transactionNote } from '../../utils/transactions';
+import { DebtNotice } from '../../components/payments/DebtNotice';
 import { useT } from '../../i18n';
 
 // INTEGRATION.md §8/§9. Rows with amount 0 and a `withheld` figure
@@ -22,6 +23,8 @@ const TRANSACTION_TYPES = [
     TransactionType.WITHDRAWAL,
     TransactionType.FEE_DEDUCTION,
     TransactionType.DEBT_FORGIVENESS,
+    TransactionType.COMMISSION_PAYMENT,
+    TransactionType.DEBT_PAYMENT,
 ];
 
 // Carrier earnings come from TRIP_SETTLEMENT (trip payouts, net of the
@@ -68,8 +71,8 @@ export const CarrierWallet = () => {
     const columns = [
         { key: 'id', header: t('wallet.columns.id'), render: (tx) => <strong>{tx.id}</strong> },
         { key: 'type', header: t('wallet.columns.type'), render: (tx) => (TRANSACTION_TYPES.includes(tx.type) ? t(`wallet.tx.carrier.${tx.type}`) : tx.type) },
-        { key: 'amount', header: t('wallet.columns.amount'), render: (tx) => (tx.amount === 0 && tx.withheld
-            ? <span className="text-helper">{t('wallet.withheldFromDue', { amount: displayAmount(tx.withheld) })}</span>
+        { key: 'amount', header: t('wallet.columns.amount'), render: (tx) => (transactionNote(tx, displayAmount)
+            ? <span className="text-helper">{transactionNote(tx, displayAmount)}</span>
             : <span style={{ color: tx.amount >= 0 ? 'var(--color-success)' : 'var(--color-error)' }} dir="ltr">
         {tx.amount > 0 ? '+' : ''}{t('common.money', { amount: displayAmount(tx.amount) })}
       </span>) },
@@ -79,6 +82,8 @@ export const CarrierWallet = () => {
 
     return (<div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
       <h2 style={{ margin: 0 }}>{t('nav.wallet')}</h2>
+
+      <DebtNotice role="CARRIER" initialAmount={outstandingDebt} />
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 24 }}>
         <Card variant="dark">
@@ -97,11 +102,6 @@ export const CarrierWallet = () => {
             </Button>
           </div>
           <TopUpUnavailable tone="dark" style={{ marginTop: 12 }} />
-          {outstandingDebt > 0 && (
-            <p style={{ color: '#ffb4b4', fontSize: 13, marginTop: 12 }}>
-              {t('wallet.debtNotice', { amount: displayAmount(outstandingDebt) })}
-            </p>
-          )}
         </Card>
 
         <Card>

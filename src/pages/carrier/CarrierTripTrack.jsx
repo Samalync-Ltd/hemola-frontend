@@ -11,11 +11,13 @@ import { openDirections } from '../../components/map/TripMap';
 import { MapThumbnail } from '../../components/map/MapThumbnail';
 import { CallButton } from '../../components/trip/CallButton';
 import { toUserMessage } from '../../utils/errors';
-import { formatDateTime, formatMoney, formatRoute, formatWeight } from '../../utils/format';
+import { formatAmount, formatDateTime, formatMoney, formatRoute, formatWeight } from '../../utils/format';
 import { useT } from '../../i18n';
 import { useNames } from '../../i18n/catalog';
 import { Loader } from '../../components/common/Loader';
 import { useUnreadTripMessages } from '../../hooks/useUnreadTripMessages';
+import { CommissionCard } from '../../components/payments/CommissionCard';
+import { isCashTrip, isCommissionDue } from '../../utils/cash';
 
 const stageOrder = [
     TripStageEnum.ASSIGNED,
@@ -54,12 +56,15 @@ export const CarrierTripTrack = () => {
 
     useEffect(() => { authService.getCurrentUser().then(setUser).catch(() => {}); }, []);
 
-    // The shipment (with its private site details) once — it doesn't change mid-trip.
+    // The shipment with its private site details. On a cash trip the carrier
+    // may read them only once the commission is paid (§20.3), so it is read
+    // again at that moment; otherwise once — it doesn't change mid-trip.
     const shipmentId = trip?.shipmentId;
+    const commissionDue = isCommissionDue(trip);
     useEffect(() => {
         if (!shipmentId) return;
         shipmentService.getShipmentById(shipmentId).then(setShipment).catch(() => setShipment(null));
-    }, [shipmentId]);
+    }, [shipmentId, commissionDue]);
 
     const { newMessageIds, unreadCount } = useUnreadTripMessages(trip, trip?.carrierId, messagesRef);
 
@@ -77,7 +82,9 @@ export const CarrierTripTrack = () => {
     const isCancelled = trip.overallStatus === 'CANCELLED';
     const currentStageIndex = stageOrder.indexOf(trip.currentStage);
     const isDelivered = trip.currentStage === TripStageEnum.DELIVERED;
-    const nextStage = !isDelivered && !isCancelled && currentStageIndex + 1 < stageOrder.length ? stageOrder[currentStageIndex + 1] : null;
+    const isCash = isCashTrip(trip);
+    // Until the commission is paid no stage can move (COMMISSION_NOT_PAID).
+    const nextStage = !commissionDue && !isDelivered && !isCancelled && currentStageIndex + 1 < stageOrder.length ? stageOrder[currentStageIndex + 1] : null;
     const nextStageNeedsProof = nextStage && PROOF_REQUIRED_STAGES.includes(nextStage);
     // Cancelling is only possible before the cargo is loaded (INTEGRATION.md
     // cancelShipment matrix) — from «تم التحميل» on, only support can.
@@ -149,7 +156,15 @@ export const CarrierTripTrack = () => {
         </div>
       </Card>
 
-      {!isCancelled && !isDelivered && <CallButton phoneNumber={trip.shipperPhone} label={t('trips.callShipper')} />}
+      {commissionDue && <CommissionCard trip={trip} />}
+
+      {isCash && ['PAID', 'WAIVED', 'REFUND_DUE', 'REFUNDED'].includes(trip.commissionStatus) && (
+        <div role="status" className="text-helper" style={{ fontWeight: 600, textAlign: 'center' }}>
+          {t(`payments.commission.status.${trip.commissionStatus}`)}
+        </div>
+      )}
+
+      {!isCancelled && !isDelivered && !commissionDue && <CallButton phoneNumber={trip.shipperPhone} label={t('trips.callShipper')} />}
 
       <div style={{ backgroundColor: 'rgba(255,122,41,0.1)', padding: '20px 24px', borderRadius: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ fontSize: 24, fontWeight: 'bold', color: 'var(--color-accent)' }} dir="ltr">{formatMoney(trip.finalPrice)}</div>
@@ -166,9 +181,18 @@ export const CarrierTripTrack = () => {
         </div>
       )}
 
+      {isCash && isDelivered && (
+        <div role="status" style={{ padding: 16, borderRadius: 12, backgroundColor: 'rgba(16,185,129,0.08)', border: '1px solid var(--color-success)', fontWeight: 700, textAlign: 'center' }}>
+          {t('payments.cash.collectFromShipper', { amount: formatAmount(trip.finalPrice) })}
+        </div>
+      )}
+
       {isCancelled ? (
         <div style={{ padding: 16, backgroundColor: 'rgba(229,62,62,0.1)', color: 'var(--color-error)', borderRadius: 8, fontWeight: 'bold', textAlign: 'center' }}>
           {t('trips.cancelled')}
+          {trip.cancellation?.reason === 'COMMISSION_NOT_PAID' && (
+            <div style={{ fontWeight: 400, marginTop: 6, fontSize: 14 }}>{t('payments.commission.cancelledUnpaid')}</div>
+          )}
         </div>
       ) : (<>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
@@ -179,7 +203,7 @@ export const CarrierTripTrack = () => {
           </Button>
         )}
       </div>
-      <p className="text-helper" style={{ margin: '8px 0 0', fontSize: 12 }}>{t('trips.statusHintCarrier')}</p>
+      <p className="text-helper" style={{ margin: '8px 0 0', fontSize: 12 }}>{commissionDue ? t('payments.commission.stagesLocked') : t('trips.statusHintCarrier')}</p>
       {stageError && <div role="alert" style={{ color: 'var(--color-error)', fontSize: 13 }}>{stageError}</div>}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 0, paddingInlineStart: 16 }}>
@@ -205,7 +229,7 @@ export const CarrierTripTrack = () => {
         })}
       </div>
 
-      {shipment && (shipment.onSiteContact || shipment.pickupNotes || shipment.deliveryNotes || shipment.pickupLat || shipment.deliveryLat) && (
+      {!commissionDue && shipment && (shipment.onSiteContact || shipment.pickupNotes || shipment.deliveryNotes || shipment.pickupLat || shipment.deliveryLat) && (
         <>
           <h3 style={{ marginTop: 8, marginBottom: 8 }}>{t('trips.locationTitle')}</h3>
           {focus && (

@@ -134,6 +134,22 @@ export default {
         confirm: { ar: 'تأكيد الإلغاء', en: 'Confirm cancellation' },
         goBack: { ar: 'تراجع', en: 'Go back' },
         suspendSuffix: { ar: ' — وسيتم إيقاف حسابك عند هذا الإلغاء.', en: ' — and this cancellation suspends your account.' },
+        // Cash trips (INTEGRATION.md §20.5). Nothing moves in the wallet.
+        cash: {
+            explanation: { ar: 'بعد تأكيد الرحلة، من يلغي يتحمّل العمولة، حتى لا يكون الإلغاء أرخص من إتمام الرحلة.', en: 'Once the trip is confirmed, whoever cancels bears the commission, so cancelling is never cheaper than completing the trip.' },
+            preview: {
+                noFee: { ar: 'لن تُدفع أي رسوم على هذا الإلغاء.', en: 'No fee is charged for this cancellation.' },
+                shipperDebt: { ar: 'تم تأكيد الرحلة، لذلك ستُضاف العمولة {fee} إلى مستحقاتك للمنصة، وستُسترد للناقل. لن تتمكن من قبول عروض جديدة حتى تدفعها.', en: 'The trip is confirmed, so the commission ({fee}) will be added to what you owe the platform, and refunded to the carrier. You can’t accept new offers until you pay it.' },
+                carrierKeeps: { ar: 'العمولة التي دفعتها ({fee}) لن تُسترد.', en: 'The commission you paid ({fee}) won’t be refunded.' },
+                shipperEnd: { ar: 'سيتم إلغاء الشحنة نهائياً.', en: 'The shipment will be cancelled for good.' },
+            },
+            done: {
+                noFee: { ar: 'لم تُدفع أي رسوم على هذا الإلغاء.', en: 'No fee was charged for this cancellation.' },
+                shipperDebt: { ar: 'أُضيفت العمولة {fee} إلى مستحقاتك للمنصة، وستُسترد للناقل. ادفعها لتتمكن من قبول عروض جديدة.', en: 'The commission ({fee}) was added to what you owe the platform, and will be refunded to the carrier. Pay it to be able to accept new offers.' },
+                carrierKeeps: { ar: 'العمولة التي دفعتها ({fee}) لم تُسترد.', en: 'The commission you paid ({fee}) was not refunded.' },
+                shipperEnd: { ar: 'تم إلغاء الشحنة نهائياً.', en: 'The shipment was cancelled for good.' },
+            },
+        },
         // {fee}, {returned}, {paid}, {debt} are bold amounts.
         preview: {
             shipperFee: { ar: 'سيتم خصم {fee} رسوم إلغاء، وإرجاع {returned} إلى رصيدك المتاح.', en: 'A cancellation fee of {fee} will be charged, and {returned} will go back to your available balance.' },

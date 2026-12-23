@@ -7,6 +7,7 @@ import { tripService, walletService } from '../../services/api';
 import { formatMoney } from '../../utils/format';
 import { toUserMessage } from '../../utils/errors';
 import { useT } from '../../i18n';
+import { isCashTrip } from '../../utils/cash';
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
@@ -25,6 +26,21 @@ const previewCancellation = ({ role, price, commissionPercent, available }) => {
     const payerAvailable = role === 'SHIPPER' ? available + price : available;
     const paid = round2(Math.max(0, Math.min(payerAvailable, commission)));
     return { commission, paid, addedToDebt: round2(commission - paid), returned: round2(price - paid) };
+};
+
+/**
+ * A cash trip (INTEGRATION.md §20.5) moves no wallet money. Once the carrier
+ * has paid the commission, whoever walks away bears it: the shipper has it
+ * added to what they owe (and the carrier is refunded); the carrier doesn't
+ * get it back. Before that, nobody pays. The carrier takes a warning either way.
+ */
+const previewCashCancellation = ({ role, commissionStatus, commissionAmount }) => {
+    const fee = commissionStatus === 'PAID' ? round2(commissionAmount || 0) : 0;
+    return {
+        cash: true,
+        addedToDebt: role === 'SHIPPER' ? fee : 0,
+        commissionKept: role === 'CARRIER' ? fee : 0,
+    };
 };
 
 /**
@@ -47,6 +63,12 @@ export const CancelTripModal = ({ isOpen, onClose, trip, role, user }) => {
         setPreview(null);
         setResult(null);
         setError('');
+        if (isCashTrip(trip)) {
+            walletService.getPlatformConfig()
+                .then((config) => setPreview({ ...previewCashCancellation({ role, ...trip }), warningThreshold: config.warningThreshold }))
+                .catch((err) => setError(toUserMessage(err)));
+            return;
+        }
         Promise.all([walletService.getPlatformConfig(), walletService.getWallet()])
             .then(([config, wallet]) => {
                 // The fee uses the rate fixed on the trip when the offer was
@@ -74,6 +96,16 @@ export const CancelTripModal = ({ isOpen, onClose, trip, role, user }) => {
         try {
             const updated = await tripService.cancelTrip(trip.id);
             const r = updated.cancellationResult || {};
+            if (isCashTrip(trip)) {
+                setResult({
+                    cash: true,
+                    addedToDebt: r.addedToDebt ?? 0,
+                    commissionKept: isShipper ? 0 : (r.commissionPaid ?? 0),
+                    warnings: r.warnings,
+                    suspended: !!r.suspended,
+                });
+                return;
+            }
             setResult({
                 commission: r.commission ?? 0,
                 paid: r.commissionPaid ?? 0,
@@ -97,6 +129,23 @@ export const CancelTripModal = ({ isOpen, onClose, trip, role, user }) => {
         const money = (amount) => <strong>{formatMoney(amount)}</strong>;
         const warningCount = done && m.warnings != null ? m.warnings : nextWarnings;
         const willSuspend = done ? m.suspended : nextWarnings >= (preview?.warningThreshold ?? Infinity);
+        if (m.cash) {
+            return (
+                <ul style={{ margin: 0, paddingInlineStart: 20, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    {m.addedToDebt > 0 ? <li>{rich(`trips.cancelModal.cash.${when}.shipperDebt`, { fee: money(m.addedToDebt) })}</li>
+                        : m.commissionKept > 0 ? <li>{rich(`trips.cancelModal.cash.${when}.carrierKeeps`, { fee: money(m.commissionKept) })}</li>
+                        : <li>{t(`trips.cancelModal.cash.${when}.noFee`)}</li>}
+                    {!isShipper && (
+                        <li>
+                            {t(`trips.cancelModal.${when}.warning`, { count: warningCount, threshold: m.warningThreshold ?? preview?.warningThreshold })}
+                            {willSuspend && t('trips.cancelModal.suspendSuffix')}
+                        </li>
+                    )}
+                    {!isShipper && <li>{t(`trips.cancelModal.${when}.carrierReopen`)}</li>}
+                    {isShipper && <li>{t(`trips.cancelModal.cash.${when}.shipperEnd`)}</li>}
+                </ul>
+            );
+        }
         return (
             <ul style={{ margin: 0, paddingInlineStart: 20, display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {isShipper ? (
@@ -141,7 +190,7 @@ export const CancelTripModal = ({ isOpen, onClose, trip, role, user }) => {
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                             {moneyLines(preview, false)}
                             <p className="text-helper" style={{ margin: 0, fontSize: 12 }}>
-                                {t('trips.cancelModal.feeExplanation')}
+                                {t(preview.cash ? 'trips.cancelModal.cash.explanation' : 'trips.cancelModal.feeExplanation')}
                             </p>
                             {error && <div role="alert" style={{ color: 'var(--color-error)', fontSize: 13 }}>{error}</div>}
                             <div style={{ display: 'flex', gap: 12 }}>

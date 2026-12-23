@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HelpCircle } from 'lucide-react';
 import { Card } from '../../components/common/Card';
+import { DebtNotice } from '../../components/payments/DebtNotice';
 import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import { authService } from '../../services/api';
@@ -105,6 +106,8 @@ export const Profile = () => {
     };
     return (<div style={{ display: 'flex', flexDirection: 'column', gap: 24, maxWidth: 800, margin: '0 auto' }}>
       <h2 style={{ margin: 0 }}>{t('account.title')}</h2>
+
+      {user && <DebtNotice role={user.role} initialAmount={user.outstandingDebt ?? null} />}
       
       <Card>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 24 }}>

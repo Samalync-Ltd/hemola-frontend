@@ -6,6 +6,7 @@ import { StatusBadge } from '../../components/common/StatusBadge';
 import { PriceBlock } from '../../components/common/PriceBlock';
 import { Input } from '../../components/common/Input';
 import { shipmentService, offerService } from '../../services/api';
+import { DebtNotice } from '../../components/payments/DebtNotice';
 import { offerBlockReason, usableTrucksFor, truckCanCarry, isTruckApproved } from '../../utils/carrierEligibility';
 import { OfferStatus, ShipmentStatus } from '../../constants/enums';
 import { lookupCityCoordinates } from '../../utils/geo';
@@ -250,7 +251,9 @@ export const CarrierShipmentDetail = ({ user }) => {
                                         {submitError}
                                     </div>
                                 )}
-                                {blockReason && (
+                                {(user?.outstandingDebt ?? 0) > 0 ? (
+                                    <DebtNotice role="CARRIER" initialAmount={user.outstandingDebt} style={{ marginBottom: 16 }} />
+                                ) : blockReason && (
                                     <div role="status" style={{ padding: 12, marginBottom: 16, borderRadius: 8, backgroundColor: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.4)', color: '#B45309', fontSize: 13 }}>
                                         {blockReason}
                                     </div>

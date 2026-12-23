@@ -8,7 +8,7 @@ import { PriceBlock } from '../../components/common/PriceBlock';
 import { DataTable } from '../../components/common/DataTable';
 import { shipmentService, tripService, walletService, authService } from '../../services/api';
 import { ShipmentStatus } from '../../constants/enums';
-import { TopUpUnavailable } from '../../components/wallet/TopUpUnavailable';
+import { DebtNotice } from '../../components/payments/DebtNotice';
 import { Loader } from '../../components/common/Loader';
 import { formatMoney, formatRoute } from '../../utils/format';
 import { useT } from '../../i18n';
@@ -50,6 +50,9 @@ export const Dashboard = () => {
     if (isLoading) {
         return <Loader label={t('dashboard.loading')} />;
     }
+    // Trips are paid in cash now (§20): the balance shows only while money
+    // from before is still in the wallet.
+    const hasWalletMoney = !!wallet && (wallet.balance > 0 || wallet.reservedBalance > 0);
     const pendingShipments = shipments.filter(s => s.status === ShipmentStatus.PENDING_OFFERS ||
         s.status === ShipmentStatus.NEGOTIATING);
     // Read status before stage — a cancelled trip keeps the stage it stopped at.
@@ -82,10 +85,12 @@ export const Dashboard = () => {
           <span className={styles.kpiLabel}>{t('dashboard.activeTripsKpi')}</span>
           <span className={styles.kpiValue}>{activeTrips.length}</span>
         </Card>
+        {hasWalletMoney && (
         <Card className={styles.kpiCard}>
           <span className={styles.kpiLabel}>{t('wallet.available')}</span>
-          <span className={styles.kpiValue}>{wallet ? formatMoney(wallet.available) : '-'}</span>
+          <span className={styles.kpiValue}>{formatMoney(wallet.available)}</span>
         </Card>
+        )}
       </div>
 
       <div className={styles.sections}>
@@ -98,6 +103,7 @@ export const Dashboard = () => {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+          <DebtNotice role="SHIPPER" />
           {activeTrips.length > 0 && (<div>
               <h3 className={styles.sectionTitle} style={{ marginBottom: 16 }}>{t('dashboard.activeTrips')}</h3>
               {activeTrips.slice(0, 2).map(trip => (<Card key={trip.id} style={{ marginBottom: 16 }}>
@@ -115,6 +121,7 @@ export const Dashboard = () => {
                 </Card>))}
             </div>)}
 
+          {hasWalletMoney && (
           <Card variant="dark">
             <div className={styles.walletHeader}>
               <div className={styles.walletBalance}>
@@ -126,11 +133,11 @@ export const Dashboard = () => {
             {wallet?.reservedBalance ? (<div style={{ marginBottom: 16 }}>
                 <span className="text-helper" style={{ display: 'block' }}>{t('dashboard.reservedForTrips', { amount: formatMoney(wallet.reservedBalance) })}</span>
               </div>) : null}
-            <TopUpUnavailable tone="dark" style={{ marginBottom: 12 }} />
             <div style={{ display: 'flex', gap: 12 }}>
               <Button variant="outline" style={{ flex: 1 }} onClick={() => navigate('/app/wallet')}>{t('wallet.statement')}</Button>
             </div>
           </Card>
+          )}
         </div>
       </div>
       

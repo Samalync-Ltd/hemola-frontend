@@ -40,10 +40,6 @@ export const unknownReasonMessage = () => t('errors.unknownReason');
  */
 const reasonMessage = (reason, details = {}) => {
     switch (reason) {
-        case 'CARRIER_IN_DEBT':
-            return details.debt != null
-                ? t('errors.reason.CARRIER_IN_DEBT_amount', { debt: amount(details.debt) })
-                : t('errors.reason.CARRIER_IN_DEBT');
         case 'TRUCK_CAPACITY_TOO_LOW': {
             const { capacityTons, weight } = details;
             if (capacityTons != null && weight != null) return t('errors.reason.TRUCK_CAPACITY_TOO_LOW_both', { capacityTons, weight });

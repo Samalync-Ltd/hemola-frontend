@@ -5,8 +5,7 @@ import { Button } from '../../components/common/Button';
 import { Card } from '../../components/common/Card';
 import { Input } from '../../components/common/Input';
 import { Select } from '../../components/common/Select';
-import { shipmentService, walletService } from '../../services/api';
-import { InsufficientBalanceNotice } from '../../components/wallet/InsufficientBalanceNotice';
+import { shipmentService } from '../../services/api';
 import { MapPickerModal } from '../../components/map/MapPickerModal';
 import { TRUCK_TYPE_OPTIONS } from '../../constants/enums';
 import { isValidSaudiPhone } from '../../utils/validators';
@@ -23,7 +22,6 @@ export const CreateShipment = () => {
     const [currentStep, setCurrentStep] = useState(0);
     const [isLoading, setIsLoading] = useState(false);
     const [publishError, setPublishError] = useState('');
-    const [wallet, setWallet] = useState(null);
     const [formData, setFormData] = useState({
         pickupCity: '',
         deliveryCity: '',
@@ -56,7 +54,6 @@ export const CreateShipment = () => {
     const selectedCargo = cargoOptions.find(item => item.id === formData.cargoType);
     const steps = STEP_KEYS.map(key => t(`shipments.create.steps.${key}`));
 
-    useEffect(() => walletService.subscribe(setWallet, () => {}), []);
 
     const handleChange = (e) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -137,15 +134,6 @@ export const CreateShipment = () => {
             setIsLoading(false);
         }
     };
-
-    // Posting isn't blocked — the money is only reserved when an offer is
-    // accepted — but the shipper should know now that they'll need to top up.
-    const suggestedPrice = Number(formData.proposedPrice) || 0;
-    const balanceWarning = wallet && suggestedPrice > 0 && wallet.available < suggestedPrice ? (
-        <InsufficientBalanceNotice available={wallet.available} required={suggestedPrice} label={t('shipments.create.proposedPriceLabel')} warning>
-            {t('shipments.create.balanceWarning')}
-        </InsufficientBalanceNotice>
-    ) : null;
 
     const ErrorMsg = ({ error }) => error ? <div style={{ color: 'var(--color-error)', fontSize: 12, marginTop: -8, marginBottom: 8 }}>{error}</div> : null;
 
@@ -282,7 +270,6 @@ export const CreateShipment = () => {
               <p className="text-helper" style={{ marginTop: 8 }}>
                 {t('shipments.create.priceHelp')}
               </p>
-              {balanceWarning}
             </div>)}
 
           {currentStep === 5 && (<div>
@@ -292,7 +279,6 @@ export const CreateShipment = () => {
                       {publishError}
                   </div>
               )}
-              {balanceWarning && <div style={{ marginBottom: 16 }}>{balanceWarning}</div>}
               <div className="responsive-two-col-even">
                 <div><strong>{t('shipments.labels.route')}</strong> {t('shipments.routeTo', { from: formData.pickupCity, to: formData.deliveryCity })}</div>
                 <div><strong>{t('shipments.labels.cargo')}</strong> {cargoItemName(selectedCargo)} ({t('common.tons', { value: formData.weight })})</div>

@@ -38,8 +38,24 @@ const QUICK_MESSAGE_KEYS = [
     'GOODS_READY', 'SITE_OPEN', 'SITE_CONTACT_READY', 'CALL_SITE_CONTACT', 'PLEASE_WAIT', 'LOCATION_IN_DETAILS', 'RECEIVED',
 ];
 
-const englishBody = (type, body) => {
+/**
+ * Which wording of a type this is. Some types have different words for the
+ * shipper and the carrier (titleCarrier/bodyCarrier, §20.7); the Arabic
+ * title or body tells them apart. Returns '' or 'Carrier'.
+ */
+export const notificationVariant = (type, title, body) => {
     const base = `notifications.types.${type}`;
+    if (!hasText(`${base}.titleCarrier`)) return '';
+    const sameAs = (key, text) => translate('ar', key) === (text || '').trim();
+    if (sameAs(`${base}.bodyCarrier`, body)) return 'Carrier';
+    if (sameAs(`${base}.body`, body)) return '';
+    // Same title for both (TRIP_CONFIRMED): only the body decides; else the title.
+    return translate('ar', `${base}.titleCarrier`) !== translate('ar', `${base}.title`) && sameAs(`${base}.titleCarrier`, title) ? 'Carrier' : '';
+};
+
+const englishBody = (type, body, variant = '') => {
+    const base = `notifications.types.${type}`;
+    if (variant) return translate('en', `${base}.body${variant}`);
     const plain = hasText(`${base}.bodyPlain`) ? translate('en', `${base}.bodyPlain`) : '';
     if (type === 'TRIP_STAGE_CHANGED') {
         const stage = keyWithArabic('notifications.stage', Object.values(TripStage), body);
@@ -49,10 +65,18 @@ const englishBody = (type, body) => {
         const key = keyWithArabic('trips.quick', QUICK_MESSAGE_KEYS, body);
         return key ? translate('en', `trips.quick.${key}`) : plain;
     }
-    const template = translate('ar', `${base}.body`);
-    if (!template.includes('{')) return translate('en', `${base}.body`);
-    const values = readValues(template, body);
-    return values ? translate('en', `${base}.body`, values) : plain;
+    // The current wording, then an older one still in some inboxes.
+    for (const key of ['body', 'bodyLegacy']) {
+        if (!hasText(`${base}.${key}`)) continue;
+        const template = translate('ar', `${base}.${key}`);
+        if (!template.includes('{')) {
+            if (key === 'body' || template === (body || '').trim()) return translate('en', `${base}.${key}`);
+            continue;
+        }
+        const values = readValues(template, body);
+        if (values) return translate('en', `${base}.${key}`, values);
+    }
+    return plain;
 };
 
 /** `{ title, message }` to show for one notification (as shaped by notificationService). */
@@ -61,5 +85,6 @@ export const localizeNotification = (notification, lang) => {
     if (lang === 'ar' || type === 'ADMIN_BROADCAST' || !hasText(`notifications.types.${type}.title`)) {
         return { title, message };
     }
-    return { title: translate('en', `notifications.types.${type}.title`), message: englishBody(type, message) };
+    const variant = notificationVariant(type, title, message);
+    return { title: translate('en', `notifications.types.${type}.title${variant}`), message: englishBody(type, message, variant) };
 };

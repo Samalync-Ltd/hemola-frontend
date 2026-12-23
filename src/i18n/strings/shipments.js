@@ -64,7 +64,6 @@ export default {
         validPrice: { ar: 'يجب إدخال سعر صحيح أكبر من 0', en: 'Enter a valid price greater than 0.' },
         publishFailed: { ar: 'حدث خطأ أثناء نشر الشحنة', en: 'Something went wrong while posting the shipment.' },
         proposedPriceLabel: { ar: 'السعر المقترح', en: 'the proposed price' },
-        balanceWarning: { ar: ' — يمكنك نشر الشحنة الآن، لكن ستحتاج إلى شحن رصيدك قبل قبول أي عرض.', en: '. You can post the shipment now, but you’ll need to top up before accepting any offer.' },
         locationsTitle: { ar: 'مواقع التحميل والتسليم', en: 'Pickup and delivery locations' },
         pinSet: { ar: '📍 تم تحديد الموقع على الخريطة — تعديل', en: '📍 Location pinned on the map — change' },
         setPickupPin: { ar: '📍 تحديد موقع التحميل على الخريطة', en: '📍 Pin the pickup location on the map' },
@@ -146,7 +145,7 @@ export default {
             notVerified: { ar: 'حسابك لم يُوثّق بعد — تتم مراجعة مستنداتك من قبل الإدارة.', en: 'Your account isn’t verified yet — the platform team is reviewing your documents.' },
             suspended: { ar: 'حسابك موقوف حالياً بسبب تكرار الإلغاء — تواصل مع الدعم لرفع الإيقاف.', en: 'Your account is suspended because of repeated cancellations — contact support to lift it.' },
             busy: { ar: 'لديك رحلة نشطة — أكملها أولاً قبل تقديم عروض جديدة.', en: 'You have an active trip — complete it before making new offers.' },
-            debt: { ar: 'عليك مبلغ مستحق للمنصة ({amount} ر.س) — اشحن محفظتك لسداده قبل تقديم عروض جديدة.', en: 'You owe the platform {amount} SAR — top up your wallet to pay it before making new offers.' },
+            debt: { ar: 'عليك مستحقات للمنصة ({amount} ر.س). ادفعها قبل تقديم عروض جديدة.', en: 'You owe the platform {amount} SAR. Pay it before making new offers.' },
         },
         offerBlock: {
             closed: { ar: 'هذه الشحنة لم تعد متاحة لتقديم العروض.', en: 'This shipment is no longer open to offers.' },

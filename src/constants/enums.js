@@ -87,6 +87,9 @@ export var TransactionType;
     TransactionType["WITHDRAWAL"] = "WITHDRAWAL";
     TransactionType["DEBT_FORGIVENESS"] = "DEBT_FORGIVENESS";
     TransactionType["FEE_DEDUCTION"] = "FEE_DEDUCTION";
+    // Cash trips (INTEGRATION.md §20.2): records only, amount 0.
+    TransactionType["COMMISSION_PAYMENT"] = "COMMISSION_PAYMENT";
+    TransactionType["DEBT_PAYMENT"] = "DEBT_PAYMENT";
 })(TransactionType || (TransactionType = {}));
 
 export var WithdrawalStatus;

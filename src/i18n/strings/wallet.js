@@ -39,6 +39,7 @@ export default {
             COMMISSION_DEDUCTION: { ar: 'عمولة إلغاء', en: 'Cancellation commission' },
             FEE_DEDUCTION: { ar: 'سداد مديونية', en: 'Debt repayment' },
             DEBT_FORGIVENESS: { ar: 'إعفاء من المديونية', en: 'Debt forgiven' },
+            DEBT_PAYMENT: { ar: 'سداد مستحقات', en: 'Dues paid' },
         },
         carrier: {
             TOP_UP: { ar: 'شحن رصيد', en: 'Top-up' },
@@ -47,14 +48,23 @@ export default {
             WITHDRAWAL: { ar: 'سحب رصيد', en: 'Withdrawal' },
             FEE_DEDUCTION: { ar: 'سداد مديونية', en: 'Debt repayment' },
             DEBT_FORGIVENESS: { ar: 'إعفاء من المديونية', en: 'Debt forgiven' },
+            COMMISSION_PAYMENT: { ar: 'عمولة رحلة', en: 'Trip commission' },
+            DEBT_PAYMENT: { ar: 'سداد مستحقات', en: 'Dues paid' },
         },
     },
+    // Amount-0 records (§20.2): money paid online, or added to what is owed — not a wallet movement.
+    paidOnline: { ar: 'دُفع {amount} ر.س إلكترونياً', en: '{amount} SAR paid online' },
+    addedToDues: { ar: 'أُضيف {amount} ر.س إلى المستحقات', en: '{amount} SAR added to your dues' },
     // The backend's own (English) transaction descriptions — src/utils/transactions.js.
     description: {
         commissionWithheld: { ar: 'عمولة المنصة، خُصمت من التسوية.', en: 'Platform commission, withheld from the settlement.' },
         debtFromSettlement: { ar: 'مبلغ مستحق سُدّد من التسوية.', en: 'Outstanding debt recovered from the settlement.' },
         debtFromTopUp: { ar: 'مبلغ مستحق سُدّد من شحن الرصيد.', en: 'Outstanding debt cleared from a top-up.' },
         withdrawalPaid: { ar: 'تم تحويل طلب السحب.', en: 'Withdrawal paid out.' },
+        shipmentPayment: { ar: 'دفعة شحنة مُسلّمة.', en: 'Payment for a delivered shipment.' },
+        commissionPaidOnline: { ar: 'عمولة الرحلة، دُفعت إلكترونياً.', en: 'Trip commission paid online.' },
+        debtPaidOnline: { ar: 'مستحقات دُفعت إلكترونياً.', en: 'Debt paid online.' },
+        shipperCancelledConfirmed: { ar: 'عمولة إلغاء (ألغى صاحب الشحنة بعد تأكيد الرحلة).', en: 'Cancellation commission (shipper cancelled after the trip was confirmed).' },
         cancellationCommission: { ar: 'عمولة إلغاء (ألغى {who} بعد الإسناد).', en: 'Cancellation commission ({who} cancelled after assignment).' },
         shipper: { ar: 'صاحب الشحنة', en: 'the shipper' },
         carrier: { ar: 'الناقل', en: 'the carrier' },

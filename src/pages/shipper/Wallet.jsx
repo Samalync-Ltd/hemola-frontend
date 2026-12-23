@@ -3,11 +3,12 @@ import { Card } from '../../components/common/Card';
 import { walletService } from '../../services/api';
 import { PriceBlock } from '../../components/common/PriceBlock';
 import { DataTable } from '../../components/common/DataTable';
-import { TopUpUnavailable } from '../../components/wallet/TopUpUnavailable';
 import { TransactionType } from '../../constants/enums';
 import { Loader } from '../../components/common/Loader';
 import { formatDateTime, formatMoney, displayAmount } from '../../utils/format';
 import { useT } from '../../i18n';
+import { transactionNote } from '../../utils/transactions';
+import { DebtNotice } from '../../components/payments/DebtNotice';
 
 // Withdrawals are carrier-only (INTEGRATION.md §12 requestWithdrawal), so a
 // shipper's statement never shows WITHDRAWAL.
@@ -17,6 +18,7 @@ const TRANSACTION_TYPES = [
     TransactionType.COMMISSION_DEDUCTION,
     TransactionType.FEE_DEDUCTION,
     TransactionType.DEBT_FORGIVENESS,
+    TransactionType.DEBT_PAYMENT,
 ];
 
 export const WalletPage = () => {
@@ -51,18 +53,25 @@ export const WalletPage = () => {
     const columns = [
         { key: 'id', header: t('wallet.columns.id'), render: (tx) => <strong>{tx.id}</strong> },
         { key: 'type', header: t('wallet.columns.type'), render: (tx) => (TRANSACTION_TYPES.includes(tx.type) ? t(`wallet.tx.shipper.${tx.type}`) : tx.type) },
-        { key: 'amount', header: t('wallet.columns.amount'), render: (tx) => (tx.amount === 0 && tx.withheld
-            ? <span className="text-helper">{t('wallet.withheldFromDue', { amount: displayAmount(tx.withheld) })}</span>
+        { key: 'amount', header: t('wallet.columns.amount'), render: (tx) => (transactionNote(tx, displayAmount)
+            ? <span className="text-helper">{transactionNote(tx, displayAmount)}</span>
             : <span style={{ color: tx.amount >= 0 ? 'var(--color-success)' : 'var(--color-error)' }} dir="ltr">
         {tx.amount > 0 ? '+' : ''}{t('common.money', { amount: displayAmount(tx.amount) })}
       </span>) },
         { key: 'date', header: t('common.date'), render: (tx) => <span dir="ltr">{formatDateTime(tx.timestamp)}</span> },
         { key: 'ref', header: t('wallet.columns.reference'), render: (tx) => tx.referenceId || '-' }
     ];
+    // Trips are paid in cash now (INTEGRATION.md §20): the balance is shown
+    // only while money from before is still there — a balance, or a hold for
+    // a wallet trip still running. The history stays.
+    const hasWalletMoney = wallet.balance > 0 || wallet.reservedBalance > 0;
+
     return (<div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
       <h2 style={{ margin: 0 }}>{t('nav.wallet')}</h2>
-      
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 24 }}>
+
+      <DebtNotice role="SHIPPER" />
+
+      {hasWalletMoney && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 24 }}>
         <Card variant="dark">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 24 }}>
             <div>
@@ -81,7 +90,6 @@ export const WalletPage = () => {
               <path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/>
             </svg>
           </div>
-          <TopUpUnavailable tone="dark" />
         </Card>
 
         <Card>
@@ -91,7 +99,7 @@ export const WalletPage = () => {
             {t('wallet.reservedShipperText')}
           </p>
         </Card>
-      </div>
+      </div>}
 
       <Card>
         <h3 style={{ marginBottom: 16 }}>{t('wallet.history')}</h3>

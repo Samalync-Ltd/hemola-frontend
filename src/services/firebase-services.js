@@ -21,6 +21,7 @@ import { normalizeSaudiPhone } from '../utils/validators';
 import { DOCUMENT_KEYS } from '../constants/documentKeys';
 import { AUTH_EMAIL_CONTINUE_URL } from '../constants/config';
 import { userError } from '../utils/errors';
+import { notificationVariant } from '../i18n/notifications';
 
 // Every Cloud Function below is documented in hemooltak-backend/INTEGRATION.md
 // — request/response shapes, error codes, and the exact enum spellings all
@@ -706,6 +707,9 @@ const tripBaseShape = (id, data) => {
         proofOfLoad: toProofUiShape(data.proofOfLoad),
         proofOfDelivery: toProofUiShape(data.proofOfDelivery),
         startedAt: toIso(data.createdAt),
+        // Cash trips (INTEGRATION.md §20.2).
+        commissionDueBy: toIso(data.commissionDueBy),
+        commissionPaidAt: toIso(data.commissionPaidAt),
         completedAt: toIso(data.completedAt),
         messages: (data.quickMessages || []).map((m, i) => ({
             id: `${m.senderId}-${i}`,
@@ -875,6 +879,10 @@ const toTransactionUiShape = (d) => {
         type: data.type,
         amount: data.amount,
         withheld: data.withheld,
+        // §20.2: amount-0 records of money paid online, or added to a debt.
+        commissionPaid: data.commissionPaid ?? null,
+        debtPaid: data.debtPaid ?? null,
+        addedToDebt: data.addedToDebt ?? null,
         description: data.description || '',
         referenceId: data.shipmentId || data.tripId || data.withdrawalId || null,
         timestamp: toIso(data.createdAt),
@@ -984,6 +992,46 @@ export const firebasePaymentService = {
      * The MyFatoorah page to try a FAILED payment again on (§19: the same page
      * works while it is valid), or null once it has expired.
      */
+    /**
+     * createPayment (§19, §20.4). For TRIP_COMMISSION and DEBT_PAYMENT the
+     * server sets the amount. Returns `{ paymentId, paymentUrl, amount, reused }`.
+     */
+    createPayment: async (input) => (await call('createPayment')(input)).data,
+    /**
+     * The MyFatoorah page for a payment, to send the user to. `paymentUrl`
+     * can be null for the first few seconds of a reused payment (§20.4):
+     * asking again with the same input returns the same payment, now with it.
+     */
+    startPayment: async (input, { tries = 5, waitMs = 3000 } = {}) => {
+        for (let attempt = 1; ; attempt += 1) {
+            const data = await firebasePaymentService.createPayment(input);
+            if (data?.paymentUrl) return data.paymentUrl;
+            if (attempt >= tries) throw userError('payments.notReady');
+            await new Promise((resolve) => setTimeout(resolve, waitMs));
+        }
+    },
+    /** The payment's own record (owner-readable): what it was for, and whether it will be refunded. */
+    getPayment: async (paymentId) => {
+        const snap = await getDoc(doc(db, 'payments', paymentId));
+        if (!snap.exists()) return null;
+        const d = snap.data();
+        return { purpose: d.purpose || null, tripId: d.tripId || null, refundDue: d.refundDue === true, status: d.status || null };
+    },
+    /** The signed-in user's outstandingDebt, live (users/{uid}; default 0). */
+    subscribeDebt: (onChange, onError) => {
+        let unsubscribe = () => {};
+        let cancelled = false;
+        auth.authStateReady().then(() => {
+            const uid = auth.currentUser?.uid;
+            if (cancelled || !uid) return;
+            unsubscribe = onSnapshot(
+                doc(db, 'users', uid),
+                (snap) => onChange(Number(snap.data()?.outstandingDebt) || 0),
+                (err) => onError?.(err),
+            );
+        });
+        return () => { cancelled = true; unsubscribe(); };
+    },
     getRetryUrl: async (paymentId) => {
         const snap = await getDoc(doc(db, 'payments', paymentId));
         if (!snap.exists()) return null;
@@ -1004,7 +1052,14 @@ const WALLET_TYPES = ['SETTLEMENT_CREDITED', 'DEBT_FORGIVEN', 'WITHDRAWAL_PAID',
 const ACCOUNT_TYPES = ['ACCOUNT_APPROVED', 'ACCOUNT_REJECTED', 'ACCOUNT_SUSPENDED', 'SUSPENSION_LIFTED', 'WARNING_ISSUED', 'DOCUMENT_REJECTED', 'TRUCK_DOC_APPROVED', 'TRUCK_DOC_REJECTED'];
 
 /** Where tapping a notification should take the user, from its routing data. */
-const notificationLink = (type, data = {}) => {
+const notificationLink = (type, data = {}, title = '', body = '') => {
+    // COMMISSION_EXPIRED (§20.7): the carrier goes to the marketplace, the
+    // shipper to the shipment's offers. The wording says which one this is.
+    if (type === 'COMMISSION_EXPIRED') {
+        return notificationVariant(type, title, body) === 'Carrier'
+            ? '/app/shipments'
+            : (data.shipmentId ? `/app/shipments/${data.shipmentId}/offers` : '/app/shipments');
+    }
     // A quick message opens the trip scrolled to its messages section.
     if (data.tripId) return `/app/trips/${data.tripId}/track${type === 'QUICK_MESSAGE' ? '#messages' : ''}`;
     if (data.offerId && data.shipmentId) return `/app/shipments/${data.shipmentId}/negotiation/${data.offerId}`;
@@ -1026,7 +1081,7 @@ const toNotificationUiShape = (d) => {
         timestamp: n.createdAt?.toDate?.().toISOString() ?? null,
         isRead: !!n.read,
         tripId: n.data?.tripId || null,
-        linkTo: notificationLink(type, n.data),
+        linkTo: notificationLink(type, n.data, n.title, n.body),
     };
 };
 

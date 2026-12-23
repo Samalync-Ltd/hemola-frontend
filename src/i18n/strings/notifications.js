@@ -31,7 +31,9 @@ export default {
         },
         OFFER_ACCEPTED: {
             title: { ar: 'تم الاتفاق', en: 'Deal agreed' },
-            body: { ar: 'تم تأكيد الشحنة بقيمة {amount} ر.س', en: 'The shipment is confirmed at {amount} SAR' },
+            body: { ar: 'تم قبول العرض بقيمة {amount} ر.س', en: 'The offer was accepted at {amount} SAR' },
+            // The wording before cash trips (§20.7), still in older inboxes.
+            bodyLegacy: { ar: 'تم تأكيد الشحنة بقيمة {amount} ر.س', en: 'The shipment is confirmed at {amount} SAR' },
             bodyPlain: { ar: 'تم تأكيد الشحنة', en: 'The shipment is confirmed' },
         },
         TRIP_STAGE_CHANGED: {
@@ -47,6 +49,25 @@ export default {
         TRIP_DELIVERED: {
             title: { ar: 'تم التسليم', en: 'Delivered' },
             body: { ar: 'اكتملت الرحلة. قيّم تجربتك', en: 'The trip is complete. Rate your experience' },
+        },
+        // Cash trips (§20.7). Where the shipper and the carrier get different
+        // words, the carrier's are titleCarrier/bodyCarrier.
+        COMMISSION_DUE: {
+            title: { ar: 'ادفع العمولة لتأكيد الرحلة', en: 'Pay the commission to confirm the trip' },
+            body: { ar: 'تم قبول عرضك. ادفع عمولة المنصة {amount} ر.س خلال {minutes} دقيقة لتأكيد الرحلة.', en: 'Your offer was accepted. Pay the platform commission of {amount} SAR within {minutes} minutes to confirm the trip.' },
+            bodyPlain: { ar: 'ادفع عمولة المنصة لتأكيد الرحلة', en: 'Pay the platform commission to confirm the trip' },
+        },
+        TRIP_CONFIRMED: {
+            title: { ar: 'تم تأكيد الرحلة', en: 'Trip confirmed' },
+            body: { ar: 'دفع الناقل العمولة وتأكدت الرحلة، ويمكنك الآن التواصل معه.', en: 'The carrier paid the commission and the trip is confirmed. You can now contact them.' },
+            titleCarrier: { ar: 'تم تأكيد الرحلة', en: 'Trip confirmed' },
+            bodyCarrier: { ar: 'تم استلام العمولة وتأكدت الرحلة، ويمكنك الآن التواصل مع صاحب الشحنة.', en: 'The commission was received and the trip is confirmed. You can now contact the shipper.' },
+        },
+        COMMISSION_EXPIRED: {
+            title: { ar: 'عادت شحنتك للعروض', en: 'Your shipment is back in offers' },
+            body: { ar: 'لم يؤكد الناقل الرحلة في الوقت المحدد، وعادت شحنتك لاستقبال العروض.', en: 'The carrier didn’t confirm the trip in time, and your shipment is open for offers again.' },
+            titleCarrier: { ar: 'أُلغيت الرحلة', en: 'Trip cancelled' },
+            bodyCarrier: { ar: 'أُلغيت الرحلة لعدم دفع العمولة في الوقت المحدد.', en: 'The trip was cancelled because the commission wasn’t paid in time.' },
         },
         SETTLEMENT_CREDITED: {
             title: { ar: 'تمت إضافة رصيد', en: 'Balance added' },

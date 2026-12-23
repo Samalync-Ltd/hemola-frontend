@@ -4,14 +4,14 @@ import { Button } from '../../components/common/Button';
 import { Card } from '../../components/common/Card';
 import { Input } from '../../components/common/Input';
 import { PriceBlock } from '../../components/common/PriceBlock';
-import { shipmentService, offerService, walletService } from '../../services/api';
+import { shipmentService, offerService } from '../../services/api';
 import { UserRole, OfferStatus } from '../../constants/enums';
 import { formatTime, formatDate, formatAmount, formatMoney, formatRating, formatRoute, formatWeight } from '../../utils/format';
 import { toUserMessage, errorReason } from '../../utils/errors';
 import { useT } from '../../i18n';
 import { useNames } from '../../i18n/catalog';
 import { Loader } from '../../components/common/Loader';
-import { InsufficientBalanceNotice } from '../../components/wallet/InsufficientBalanceNotice';
+import { DebtNotice } from '../../components/payments/DebtNotice';
 
 /**
  * One shipper↔carrier negotiation thread — shared by both roles (see
@@ -27,8 +27,12 @@ import { InsufficientBalanceNotice } from '../../components/wallet/InsufficientB
  * (`offer.id` in state), never the URL param directly.
  *
  * Everything here is live (Firestore listeners): the other side's counter,
- * acceptance or rejection, the shipment's tripId once assigned, and the
- * shipper's balance — no refresh, no polling.
+ * acceptance or rejection, and the shipment's tripId once assigned — no
+ * refresh, no polling.
+ *
+ * Trips are paid in cash at delivery (INTEGRATION.md §20): accepting or
+ * countering needs no balance. Someone who owes the platform is refused
+ * (SHIPPER_IN_DEBT / CARRIER_IN_DEBT) and offered to pay it here.
  */
 export const Negotiation = ({ role = UserRole.SHIPPER }) => {
     const { shipmentId, offerId } = useParams();
@@ -38,13 +42,11 @@ export const Negotiation = ({ role = UserRole.SHIPPER }) => {
     const isShipper = role === UserRole.SHIPPER;
     const [shipment, setShipment] = useState(undefined); // undefined = loading, null = gone
     const [offer, setOffer] = useState(undefined);
-    const [wallet, setWallet] = useState(null);
     const [counterAmount, setCounterAmount] = useState('');
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState('');
-    // { required } — the amount the shipper tried to commit to; the notice
-    // shows only while the live available balance is still below it.
-    const [balanceShortfall, setBalanceShortfall] = useState(null);
+    // The refusal said this user owes the platform: offer to pay it.
+    const [debtRefusal, setDebtRefusal] = useState(null);
     const [acceptedTripId, setAcceptedTripId] = useState(null);
 
     const backPath = role === UserRole.CARRIER
@@ -58,27 +60,13 @@ export const Negotiation = ({ role = UserRole.SHIPPER }) => {
             shipmentService.subscribe(shipmentId, setShipment, onError),
             offerService.subscribeThread(shipmentId, offerId, setOffer, onError),
         ];
-        if (isShipper) unsubscribers.push(walletService.subscribe(setWallet, () => {}));
         return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
     }, [shipmentId, offerId, isShipper]);
 
-    /** True (and shows the notice) when the shipper's available balance can't cover `amount`. */
-    const isShortOfFunds = (amount) => {
-        if (!isShipper || !wallet || wallet.available >= amount) return false;
-        setBalanceShortfall({ required: amount });
-        return true;
-    };
-
-    const handleActionError = (err, amount) => {
-        if (errorReason(err) === 'INSUFFICIENT_BALANCE') {
-            if (isShipper) {
-                setBalanceShortfall({ required: err.details?.required ?? amount });
-                return;
-            }
-            // The carrier accepted the shipper's price but the shipper can't
-            // cover it right now — that's not the carrier's balance.
-            setError(t('offers.negotiation.shipperShortOfFunds'));
-            return;
+    const handleActionError = (err) => {
+        const reason = errorReason(err);
+        if (reason === 'SHIPPER_IN_DEBT' || reason === 'CARRIER_IN_DEBT') {
+            setDebtRefusal({ debt: Number(err.details?.debt) || null });
         }
         setError(toUserMessage(err));
     };
@@ -87,15 +75,12 @@ export const Negotiation = ({ role = UserRole.SHIPPER }) => {
         const amount = Number(counterAmount);
         if (!amount || !offer) return;
         setError('');
-        // If the carrier accepts this counter, it's reserved from the
-        // shipper's balance on the spot — so it has to be covered now.
-        if (isShortOfFunds(amount)) return;
         setIsSubmitting(true);
         try {
             await offerService.counterOffer(shipmentId, offer.id, amount);
             setCounterAmount('');
         } catch (err) {
-            handleActionError(err, amount);
+            handleActionError(err);
         } finally {
             setIsSubmitting(false);
         }
@@ -104,9 +89,8 @@ export const Negotiation = ({ role = UserRole.SHIPPER }) => {
     const handleAccept = async () => {
         const price = offer.offeredPrice;
         setError('');
-        if (isShortOfFunds(price)) return;
-        // Funds are reserved (not deducted) from the shipper's available
-        // balance the moment this finalizes — say so before committing.
+        // The shipper pays the carrier in cash at delivery; the carrier pays
+        // the platform's commission to confirm the trip — say so first.
         const confirmText = isShipper
             ? t('offers.negotiation.confirmAcceptShipper', { amount: formatAmount(price) })
             : t('offers.negotiation.confirmAcceptCarrier', { amount: formatAmount(price) });
@@ -116,7 +100,7 @@ export const Negotiation = ({ role = UserRole.SHIPPER }) => {
             const res = await offerService.acceptOffer(shipmentId, offer.id);
             setAcceptedTripId(res?.tripId || null);
         } catch (err) {
-            handleActionError(err, price);
+            handleActionError(err);
         } finally {
             setIsSubmitting(false);
         }
@@ -154,7 +138,7 @@ export const Negotiation = ({ role = UserRole.SHIPPER }) => {
     // id from then on, so both sides get the button — including the side
     // that didn't press accept, the moment the listener sees it.
     const tripId = offer.status === OfferStatus.ACCEPTED ? (acceptedTripId || shipment.tripId) : null;
-    const showShortfall = balanceShortfall && wallet && wallet.available < balanceShortfall.required;
+    const isCashShipment = shipment.paymentMethod === 'CASH';
 
     return (<div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -173,7 +157,9 @@ export const Negotiation = ({ role = UserRole.SHIPPER }) => {
           <div>
             <div style={{ fontWeight: 700, color: 'var(--color-success)' }}>{t('offers.negotiation.agreed', { amount: formatMoney(currentPrice) })}</div>
             <div className="text-helper" style={{ fontSize: 13 }}>
-              {isShipper ? t('offers.negotiation.agreedHintShipper') : t('offers.negotiation.agreedHintCarrier')}
+              {isShipper
+                ? t(isCashShipment ? 'offers.negotiation.agreedHintShipperCash' : 'offers.negotiation.agreedHintShipper')
+                : t(isCashShipment ? 'offers.negotiation.agreedHintCarrierCash' : 'offers.negotiation.agreedHintCarrier')}
             </div>
           </div>
           <Button onClick={() => navigate(`/app/trips/${tripId}/track`)}>{t('trips.view')}</Button>
@@ -224,7 +210,7 @@ export const Negotiation = ({ role = UserRole.SHIPPER }) => {
           {!isClosed && (
             <div style={{ marginTop: 24, paddingTop: 24, borderTop: '1px solid var(--color-border)', display: 'flex', gap: 12, alignItems: 'flex-end' }}>
               <div style={{ flex: 1 }}>
-                <Input numeric="integer" placeholder={t('offers.negotiation.counterPlaceholder')} value={counterAmount} onChange={e => { setCounterAmount(e.target.value); setBalanceShortfall(null); }} style={{ marginBottom: 0 }} disabled={!canRespond}/>
+                <Input numeric="integer" placeholder={t('offers.negotiation.counterPlaceholder')} value={counterAmount} onChange={e => setCounterAmount(e.target.value)} style={{ marginBottom: 0 }} disabled={!canRespond}/>
               </div>
               <Button variant="secondary" onClick={handleCounter} isLoading={isSubmitting} disabled={!canRespond || !counterAmount}>{t('offers.negotiation.sendOffer')}</Button>
             </div>
@@ -250,9 +236,7 @@ export const Negotiation = ({ role = UserRole.SHIPPER }) => {
             </div>
           </Card>
 
-          {showShortfall && (
-            <InsufficientBalanceNotice available={wallet.available} required={balanceShortfall.required} />
-          )}
+          {debtRefusal && <DebtNotice role={role} initialAmount={debtRefusal.debt} />}
 
           {error && (
             <div role="alert" style={{ padding: 12, borderRadius: 8, backgroundColor: 'rgba(229,62,62,0.08)', color: 'var(--color-error)', fontSize: 13 }}>
@@ -265,8 +249,8 @@ export const Negotiation = ({ role = UserRole.SHIPPER }) => {
               <h3 style={{ marginBottom: 16 }}>{t('offers.negotiation.decide')}</h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                 <PriceBlock label={t('offers.negotiation.currentPrice')} amount={currentPrice} size="lg"/>
-                {isShipper && wallet && (
-                  <div className="text-helper" style={{ fontSize: 13 }}>{t('offers.negotiation.yourAvailable', { amount: formatMoney(wallet.available) })}</div>
+                {isShipper && (
+                  <div style={{ fontSize: 14, fontWeight: 600 }}>{t('payments.cash.beforeAccept', { amount: formatAmount(currentPrice) })}</div>
                 )}
                 <Button style={{ marginTop: 16 }} onClick={handleAccept} isLoading={isSubmitting} disabled={!canRespond}>
                   {isShipper ? t('offers.negotiation.acceptShipper') : t('offers.negotiation.acceptCarrier')}

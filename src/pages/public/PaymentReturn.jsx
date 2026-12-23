@@ -31,6 +31,8 @@ export const PaymentReturn = () => {
     // view: checking | PAID | FAILED | EXPIRED | MISMATCH | stillPending | notFound | checkFailed
     const [view, setView] = useState('checking');
     const [payment, setPayment] = useState(null);
+    // The payment's own record: what it paid for (§20.4) and whether it will be refunded.
+    const [record, setRecord] = useState(null);
     const [retrying, setRetrying] = useState(false);
     const run = useRef(0);
 
@@ -61,6 +63,9 @@ export const PaymentReturn = () => {
             if (stale()) return;
             setPayment(result);
             if (!OPEN.has(result?.status)) {
+                const rec = await paymentService.getPayment(pid).catch(() => null);
+                if (stale()) return;
+                setRecord(rec);
                 setView(['PAID', 'FAILED', 'EXPIRED', 'MISMATCH'].includes(result?.status) ? result.status : 'checkFailed');
                 return;
             }
@@ -81,14 +86,27 @@ export const PaymentReturn = () => {
         try {
             const url = await paymentService.getRetryUrl(pid);
             if (url) { window.location.assign(url); return; }
-        } catch { /* fall through to the wallet */ }
+        } catch { /* fall through to where the payment started */ }
         setRetrying(false);
-        navigate('/app/wallet');
+        navigate(back.to);
     };
 
     const money = payment
         ? (payment.currency && payment.currency !== 'SAR' ? `${formatAmount(payment.amount)} ${payment.currency}` : formatMoney(payment.amount))
         : '';
+
+    // Where the payment started, to go back to.
+    const back = record?.purpose === 'TRIP_COMMISSION' && record.tripId
+        ? { to: `/app/trips/${record.tripId}/track`, label: t('payments.toTrip') }
+        : record?.purpose === 'DEBT_PAYMENT'
+            ? { to: '/app/account', label: t('payments.toAccount') }
+            : { to: '/app/wallet', label: t('payments.toWallet') };
+    // What a confirmed payment did. A commission paid after the trip ended
+    // (or paid twice) is refunded by hand (refundDue, §20.4).
+    const outcome = view !== 'PAID' || !record ? null
+        : record.purpose === 'TRIP_COMMISSION' ? t(record.refundDue ? 'payments.willRefund' : 'payments.commissionDone')
+            : record.purpose === 'DEBT_PAYMENT' ? t('payments.debtDone')
+                : null;
 
     const content = {
         checking: { icon: <Loader2 className={styles.spin} />, tone: 'muted', title: t('payments.checking') },
@@ -110,6 +128,7 @@ export const PaymentReturn = () => {
                 <div className={`${styles.icon} ${styles[content.tone]}`} aria-hidden="true">{content.icon}</div>
                 <h1 className={styles.title} role="status" aria-live="polite">{content.title}</h1>
                 {content.detail && <p className={styles.detail}>{content.detail}</p>}
+                {outcome && <p className={styles.outcome}>{outcome}</p>}
 
                 {view !== 'checking' && (
                     <div className={styles.actions}>
@@ -121,7 +140,7 @@ export const PaymentReturn = () => {
                         )}
                         {view === 'notFound'
                             ? <Link className={styles.link} to="/">{t('payments.toHome')}</Link>
-                            : <Link className={styles.link} to="/app/wallet">{t('payments.toWallet')}</Link>}
+                            : <Link className={styles.link} to={back.to}>{back.label}</Link>}
                     </div>
                 )}
             </div>

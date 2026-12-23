@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import { Building2, Clock } from 'lucide-react';
+import { Building2, Clock, Hourglass } from 'lucide-react';
 import { Button } from '../../components/common/Button';
 import { Card } from '../../components/common/Card';
 import { tripService, shipmentService } from '../../services/api';
@@ -12,11 +12,12 @@ import { openInMaps } from '../../components/map/TripMap';
 import { MapThumbnail } from '../../components/map/MapThumbnail';
 import { CallButton } from '../../components/trip/CallButton';
 import { toUserMessage } from '../../utils/errors';
-import { formatClock, formatDateTime, formatMoney, formatRoute, formatWeight, minutesAgo } from '../../utils/format';
+import { formatAmount, formatClock, formatDateTime, formatMoney, formatRoute, formatWeight, minutesAgo } from '../../utils/format';
 import { useT } from '../../i18n';
 import { useNames } from '../../i18n/catalog';
 import { Loader } from '../../components/common/Loader';
 import { useUnreadTripMessages } from '../../hooks/useUnreadTripMessages';
+import { isCashTrip, isCommissionDue } from '../../utils/cash';
 
 const stageOrder = [
     TripStageEnum.ASSIGNED,
@@ -97,6 +98,10 @@ export const TripTrack = () => {
     const isCancelled = trip.overallStatus === 'CANCELLED';
     const currentStageIndex = stageOrder.indexOf(trip.currentStage);
     const isDelivered = trip.currentStage === TripStageEnum.DELIVERED;
+    const isCash = isCashTrip(trip);
+    // A cash trip waits for the carrier to pay the commission (§20.1): no
+    // phone and no site details until then.
+    const commissionDue = isCommissionDue(trip);
     // Cancelling is only possible before the cargo is loaded — from «تم
     // التحميل» on, only support can end the trip.
     const canCancel = !isCancelled && !isDelivered && tripService.cancellableStages.includes(trip.currentStage);
@@ -159,7 +164,19 @@ export const TripTrack = () => {
         </div>
       </Card>
 
-      {!isCancelled && !isDelivered && <CallButton phoneNumber={trip.carrierPhone} label={t('trips.callCarrier')} />}
+      {commissionDue && (
+        <div role="status" style={{ display: 'flex', gap: 12, alignItems: 'flex-start', padding: 16, borderRadius: 12, backgroundColor: 'rgba(255,122,41,0.08)', border: '1px solid rgba(255,122,41,0.45)' }}>
+          <Hourglass size={22} color="var(--color-accent)" style={{ flexShrink: 0, marginTop: 2 }} aria-hidden="true" />
+          <div>
+            <div style={{ fontWeight: 800, fontSize: 17 }}>{t('payments.cash.awaitingCarrier')}</div>
+            {trip.commissionDueBy && (
+              <div className="text-helper" style={{ fontSize: 13, marginTop: 4 }}>{t('payments.cash.awaitingCarrierHint', { time: formatDateTime(trip.commissionDueBy) })}</div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {!isCancelled && !isDelivered && !commissionDue && <CallButton phoneNumber={trip.carrierPhone} label={t('trips.callCarrier')} />}
 
       <div style={{ backgroundColor: 'rgba(255,122,41,0.1)', padding: '20px 24px', borderRadius: 12, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ fontSize: 24, fontWeight: 'bold', color: 'var(--color-accent)' }} dir="ltr">{formatMoney(trip.finalPrice)}</div>
@@ -192,7 +209,7 @@ export const TripTrack = () => {
         })}
       </div>
 
-      {(truckLocation || (shipment && (shipment.pickupLat || shipment.deliveryLat))) && (
+      {!commissionDue && (truckLocation || (shipment && (shipment.pickupLat || shipment.deliveryLat))) && (
         <>
           <h3 style={{ marginTop: 8, marginBottom: 8 }}>{t('trips.locationTitle')}</h3>
           {isTracking && (
@@ -263,9 +280,18 @@ export const TripTrack = () => {
         </Card>
       </div>
 
+      {isCash && isDelivered && (
+        <div role="status" style={{ padding: 16, borderRadius: 12, backgroundColor: 'rgba(16,185,129,0.08)', border: '1px solid var(--color-success)', fontWeight: 700, textAlign: 'center' }}>
+          {t('payments.cash.paidToCarrier', { amount: formatAmount(trip.finalPrice) })}
+        </div>
+      )}
+
       {isCancelled ? (
         <div style={{ padding: 16, backgroundColor: 'rgba(229,62,62,0.1)', color: 'var(--color-error)', borderRadius: 8, fontWeight: 'bold', textAlign: 'center' }}>
           {t('trips.cancelled')}
+          {trip.cancellation?.reason === 'COMMISSION_NOT_PAID' && (
+            <div style={{ fontWeight: 400, marginTop: 6, fontSize: 14 }}>{t('notifications.types.COMMISSION_EXPIRED.body')}</div>
+          )}
         </div>
       ) : !isDelivered && (
         canCancel ? (
