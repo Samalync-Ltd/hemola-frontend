@@ -12,6 +12,7 @@ import { useT } from '../../i18n';
 import { useNames } from '../../i18n/catalog';
 import { Loader } from '../../components/common/Loader';
 import { DebtNotice } from '../../components/payments/DebtNotice';
+import { personName } from '../../i18n/catalog';
 
 /**
  * One shipper↔carrier negotiation thread — shared by both roles (see
@@ -129,7 +130,7 @@ export const Negotiation = ({ role = UserRole.SHIPPER }) => {
         ? offer.history
         : [{ amount: offer.offeredPrice, senderRole: 'CARRIER', timestamp: offer.submittedAt }];
     const currentPrice = offer.offeredPrice;
-    const counterpartName = role === UserRole.CARRIER ? t('offers.negotiation.theShipper') : offer.carrierName;
+    const counterpartName = role === UserRole.CARRIER ? t('offers.negotiation.theShipper') : personName(offer.carrierName);
     // It's this viewer's turn only when the live offer was proposed by the
     // OTHER side and it's still open (INTEGRATION.md §9).
     const canRespond = offer.status === OfferStatus.PENDING && offer.proposedBy !== role;
@@ -228,7 +229,7 @@ export const Negotiation = ({ role = UserRole.SHIPPER }) => {
                 <div><strong>{t('shipments.labels.route')}</strong> {formatRoute(shipment.pickupCity, shipment.deliveryCity, 'arrowLeft')}</div>
                 <div><strong>{t('shipments.labels.cargo')}</strong> {cargoName(shipment)} ({formatWeight(shipment.weight)})</div>
               </>) : (<>
-                <div><strong>{t('offers.negotiation.labels.name')}</strong> {offer.carrierName}</div>
+                <div><strong>{t('offers.negotiation.labels.name')}</strong> {personName(offer.carrierName)}</div>
                 <div><strong>{t('offers.negotiation.labels.rating')}</strong> ⭐ {formatRating(offer.carrierRating, offer.carrierCompletedTrips)}</div>
                 <div><strong>{t('offers.negotiation.labels.completedTrips')}</strong> {offer.carrierCompletedTrips ?? 0}</div>
                 <div><strong>{t('shipments.labels.truck')}</strong> {truckName(offer.carrierTruckType)}</div>

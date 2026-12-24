@@ -97,6 +97,12 @@ export const useCatalog = () => {
     return useSyncExternalStore(subscribe, () => state, () => state);
 };
 
+// What the backend writes as the name of a deleted account (INTEGRATION.md §21.4).
+const DELETED_USER_NAME = 'مستخدم محذوف';
+/** Another user's name as stored, except a deleted account, which reads in the current language. */
+export const personName = (name, lang = getLanguage()) =>
+    (typeof name === 'string' && name.trim() === DELETED_USER_NAME ? translate(lang, 'common.deletedUser') : name);
+
 /** Name helpers bound to the current language; re-renders when the language or the lists change. */
 export const useNames = () => {
     const lang = useLanguage();
@@ -105,6 +111,7 @@ export const useNames = () => {
         truckName: (code, customType) => truckTypeName(code, customType, lang),
         cargoName: (shipment) => cargoTypeName(shipment, lang),
         cargoItemName: (item) => cargoItemName(item, lang),
+        personName: (name) => personName(name, lang),
     // `catalog` is listed so the names update once the lists arrive.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }), [lang, catalog]);

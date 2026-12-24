@@ -7,6 +7,7 @@ import { Input } from '../../components/common/Input';
 import { Button } from '../../components/common/Button';
 import { authService } from '../../services/api';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { DeleteAccountModal } from '../../components/profile/DeleteAccountModal';
 import { ChangePasswordModal } from '../../components/profile/ChangePasswordModal';
 import { TruckDetailsModal } from '../../components/profile/TruckDetailsModal';
 import { isValidSaudiPhone } from '../../utils/validators';
@@ -22,6 +23,7 @@ export const Profile = () => {
     const [user, setUser] = useState(null);
     const [isEditing, setIsEditing] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
+    const [isDeleteOpen, setIsDeleteOpen] = useState(false);
     const [isPasswordOpen, setIsPasswordOpen] = useState(false);
     const [isTruckOpen, setIsTruckOpen] = useState(false);
     const [selectedTruck, setSelectedTruck] = useState(null);
@@ -228,7 +230,16 @@ export const Profile = () => {
               window.location.href = '/';
           }}>{t('account.signOutButton')}</Button>
         </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 0', borderTop: '1px solid var(--color-border)' }}>
+          <div>
+            <strong style={{ color: 'var(--color-error)' }}>{t('account.deletion.button')}</strong>
+            <div className="text-helper">{t('account.deletion.hint')}</div>
+          </div>
+          <Button variant="danger" onClick={() => setIsDeleteOpen(true)}>{t('account.deletion.button')}</Button>
+        </div>
       </Card>
+
+      <DeleteAccountModal isOpen={isDeleteOpen} onClose={() => setIsDeleteOpen(false)} user={user} />
 
       <ChangePasswordModal isOpen={isPasswordOpen} onClose={() => setIsPasswordOpen(false)} />
       {user.role === 'CARRIER' && (

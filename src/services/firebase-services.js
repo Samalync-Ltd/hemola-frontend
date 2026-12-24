@@ -338,7 +338,45 @@ export const firebaseAuthService = {
     },
     logout: async () => {
         await signOut(auth);
-    }
+    },
+    /**
+     * Signs in again with the password, as deleteMyAccount needs a sign-in
+     * under 5 minutes old (INTEGRATION.md §21.2). Email accounts, and phone
+     * logins (which have the same email credential underneath), use
+     * reauthenticateWithCredential; an account with no email signs in again
+     * through signInWithPhone.
+     */
+    reauthenticate: async (password, phone) => {
+        const user = auth.currentUser;
+        if (!user) throw userError('errors.app.sessionExpiredRetry');
+        try {
+            if (user.email) {
+                await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password));
+            } else {
+                const res = await call('signInWithPhone')({ phone, password });
+                await signInWithCustomToken(auth, res.data.token);
+            }
+        } catch (err) {
+            if (['auth/wrong-password', 'auth/invalid-credential', 'auth/invalid-login-credentials'].includes(err.code)
+                || /unauthenticated$/.test(err.code || '')) {
+                throw userError('errors.app.currentPasswordWrong');
+            }
+            if (err.code === 'auth/too-many-requests') throw userError('errors.app.tooManyAttempts');
+            throw err;
+        }
+    },
+    /** Deletes the signed-in account (INTEGRATION.md §21.1). Safe to call again after a failure. */
+    deleteMyAccount: async () => (await call('deleteMyAccount')({ confirm: 'DELETE' })).data,
+    /** After a deletion: sign out and drop everything cached, keeping only the language choice. */
+    clearAfterDeletion: async () => {
+        try { await signOut(auth); } catch { /* the account is already gone */ }
+        try {
+            const lang = localStorage.getItem('hemooltak-lang');
+            localStorage.clear();
+            sessionStorage.clear();
+            if (lang) localStorage.setItem('hemooltak-lang', lang);
+        } catch { /* storage blocked */ }
+    },
 };
 
 // --- USER SERVICE ---

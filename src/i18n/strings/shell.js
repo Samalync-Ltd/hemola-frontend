@@ -8,6 +8,7 @@ export default {
         pageTitle: { ar: 'حمولتك | Hemooltak', en: 'Hemooltak | حمولتك' },
     },
     common: {
+        deletedUser: { ar: 'مستخدم محذوف', en: 'Deleted user' },
         loading: { ar: 'جاري التحميل', en: 'Loading' },
         loadingData: { ar: 'جاري تحميل البيانات', en: 'Loading data' },
         noData: { ar: 'لا توجد بيانات', en: 'No data' },

@@ -51,6 +51,9 @@ export default {
         PHONE_UNCHANGED: { ar: 'هذا هو رقم جوالك الحالي.', en: 'This is already your mobile number.' },
         SHIPMENT_NOT_OPEN: { ar: 'هذه الشحنة لم تعد متاحة.', en: 'This shipment is no longer available.' },
         SITE_DETAILS_LOCKED: { ar: 'لا يمكن تعديل تفاصيل الموقع بعد إسناد الشحنة.', en: 'Site details can’t be changed after the shipment is assigned.' },
+        // Account deletion (§21)
+        ACCOUNT_DELETE_BLOCKED: { ar: 'لا يمكن حذف الحساب الآن. أكمل أو ألغِ ما هو مفتوح أولاً.', en: 'Your account can’t be deleted right now. Finish or cancel what’s still open first.' },
+        REAUTH_REQUIRED: { ar: 'لأمان حسابك، سجّل الدخول مرة أخرى ثم أعد المحاولة.', en: 'For your account’s security, sign in again, then try again.' },
         OWN_SHIPMENT: { ar: 'لا يمكنك تقديم عرض على شحنتك.', en: 'You can’t make an offer on your own shipment.' },
         OFFER_ALREADY_OPEN: { ar: 'لديك عرض بانتظار الرد على هذه الشحنة.', en: 'You already have an offer awaiting a reply on this shipment.' },
         OFFER_NOT_PENDING: { ar: 'هذا العرض لم يعد متاحاً. حدّث الصفحة.', en: 'This offer is no longer available. Refresh the page.' },
