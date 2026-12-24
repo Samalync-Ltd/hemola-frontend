@@ -24,6 +24,9 @@ export const db = getFirestore(app);
 // against any other region 404s every single time.
 export const functions = getFunctions(app, import.meta.env.VITE_FUNCTIONS_REGION || 'me-central1');
 export const storage = getStorage(app);
+// Give up on a failing upload after 60 s instead of Firebase's 10-minute default,
+// so a dropped connection shows an error the user can retry.
+storage.maxUploadRetryTime = 60 * 1000;
 
 const USE_EMULATORS = import.meta.env.VITE_USE_EMULATORS === 'true';
 

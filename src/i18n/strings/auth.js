@@ -43,6 +43,17 @@ export default {
         send: { ar: 'إرسال الرابط', en: 'Send link' },
     },
 
+    // /register/complete — finishing a sign-up that was cut off before its
+    // documents or truck were saved.
+    complete: {
+        pageTitle: { ar: 'أكمل التسجيل', en: 'Complete your registration' },
+        title: { ar: 'أكمل التسجيل', en: 'Complete your registration' },
+        intro: { ar: 'تم إنشاء حسابك، لكن لم تُحفظ بعض البيانات المطلوبة. أرسلها الآن لتتم مراجعة حسابك.', en: 'Your account was created, but some required details weren’t saved. Send them now so your account can be reviewed.' },
+        documents: { ar: 'المستندات الناقصة', en: 'Missing documents' },
+        truck: { ar: 'بيانات الشاحنة', en: 'Truck details' },
+        submit: { ar: 'إرسال', en: 'Send' },
+        loading: { ar: 'جاري تحميل بيانات الحساب', en: 'Loading your account' },
+    },
     register: {
         pageTitle: { ar: 'إنشاء حساب | حمولتك', en: 'Create account | Hemooltak' },
         chooseRole: { ar: 'يرجى اختيار نوع الحساب', en: 'Please choose an account type.' },
@@ -74,6 +85,10 @@ export default {
         previous: { ar: 'السابق', en: 'Back' },
         next: { ar: 'التالي', en: 'Next' },
         submit: { ar: 'إرسال الطلب', en: 'Submit application' },
+        creating: { ar: 'جاري إنشاء الحساب', en: 'Creating your account' },
+        uploading: { ar: 'جاري رفع المستندات {done} من {total}', en: 'Uploading documents: {done} of {total}' },
+        dontClose: { ar: 'لا تغلق الصفحة حتى يكتمل الإرسال.', en: 'Don’t close this page until it’s finished.' },
+        uploadsFailed: { ar: 'تم إنشاء حسابك، لكن تعذّر رفع المستندات. تحقق من الاتصال ثم اضغط «إرسال الطلب» مرة أخرى.', en: 'Your account was created, but the documents couldn’t be uploaded. Check your connection, then press “Submit application” again.' },
         haveAccount: { ar: 'لديك حساب؟', en: 'Already have an account?' },
     },
 };

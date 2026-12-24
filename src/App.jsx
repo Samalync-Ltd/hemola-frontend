@@ -42,6 +42,7 @@ const lazyPage = (load, name, fallback = 'page') => {
 
 const Login = lazyPage(() => import('./pages/auth/Login'), 'Login', 'screen');
 const Register = lazyPage(() => import('./pages/auth/Register'), 'Register', 'screen');
+const CompleteRegistration = lazyPage(() => import('./pages/auth/CompleteRegistration'), 'CompleteRegistration', 'screen');
 const PaymentReturn = lazyPage(() => import('./pages/public/PaymentReturn'), 'PaymentReturn', 'screen');
 const DeleteAccount = lazyPage(() => import('./pages/public/DeleteAccount'), 'DeleteAccount', 'screen');
 const AppLayout = lazyPage(() => import('./components/layout/AppLayout'), 'default', 'screen');
@@ -78,6 +79,7 @@ function App() {
         {/* Auth Routes */}
         <Route path="/login" element={<Login />}/>
         <Route path="/register" element={<Register />}/>
+        <Route path="/register/complete" element={<CompleteRegistration />}/>
 
         {/* MyFatoorah sends the payer back here (INTEGRATION.md §19) */}
         <Route path="/payment/return" element={<PaymentReturn />}/>

@@ -12,7 +12,7 @@ import {
 } from 'firebase/auth';
 import {
     collection, collectionGroup, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc,
-    query, where, orderBy, limit, serverTimestamp, onSnapshot
+    query, where, orderBy, limit, serverTimestamp, onSnapshot, writeBatch
 } from 'firebase/firestore';
 import { ref, uploadBytes, uploadBytesResumable, getDownloadURL } from 'firebase/storage';
 import { httpsCallable } from 'firebase/functions';
@@ -22,6 +22,7 @@ import { DOCUMENT_KEYS } from '../constants/documentKeys';
 import { AUTH_EMAIL_CONTINUE_URL } from '../constants/config';
 import { userError } from '../utils/errors';
 import { notificationVariant } from '../i18n/notifications';
+import { shrinkImage } from '../utils/imageShrink';
 
 // Every Cloud Function below is documented in hemooltak-backend/INTEGRATION.md
 // — request/response shapes, error codes, and the exact enum spellings all
@@ -83,6 +84,71 @@ const loadFullProfile = async (uid) => {
  * isSelectable: false — the only shape the security rules accept on
  * create (firestore.rules, match /trucks/{truckId}).
  */
+const truckRecordData = (truckInput, operatingCardUrl, registrationUrl) => ({
+    brand: truckInput.brand,
+    model: truckInput.model,
+    type: truckInput.type,
+    ...(truckInput.type === 'OTHER' ? { customType: truckInput.customType || '' } : {}),
+    capacityTons: Number(truckInput.capacityTons) || 0,
+    plateNumber: truckInput.plateNumber,
+    operatingCard: {
+        fileUrl: operatingCardUrl,
+        status: 'PENDING',
+        ...(truckInput.operatingCardExpiryDate ? { expiryDate: truckInput.operatingCardExpiryDate } : {}),
+    },
+    registration: { fileUrl: registrationUrl, status: 'PENDING' },
+    isSelectable: false,
+});
+
+/**
+ * Saves what a sign-up uploads: the account documents and the carrier's
+ * trucks with their papers. Used right after signUp, and again from the
+ * "complete your registration" page when a sign-up was cut off.
+ *
+ * Photos are shrunk first, every file uploads at the same time, and only
+ * then are all the records written in ONE batch: the documents and trucks
+ * are saved together or not at all, so an interrupted sign-up never leaves
+ * an account with its documents but no truck. onProgress({ done, total })
+ * reports finished uploads.
+ */
+const saveRegistrationParts = async (uid, { files = {}, trucks = [] }, onProgress = () => {}) => {
+    const accountDocumentTypes = Object.values(DOCUMENT_KEYS);
+    const jobs = [];
+    const stamp = Date.now();
+    const docEntries = Object.entries(files).filter(([type, file]) => file && accountDocumentTypes.includes(type));
+    docEntries.forEach(([type, file]) => jobs.push({ file, path: (f) => `documents/${uid}/${type}_${stamp}${fileExtension(f)}` }));
+    const truckRefs = trucks.map(() => doc(collection(db, 'users', uid, 'trucks')));
+    trucks.forEach((truck, i) => {
+        const id = truckRefs[i].id;
+        jobs.push({ file: truck.operatingCardFile, path: (f) => `trucks/${uid}/${id}/operating_card_${stamp}${fileExtension(f)}` });
+        jobs.push({ file: truck.registrationFile, path: (f) => `trucks/${uid}/${id}/registration_${stamp}${fileExtension(f)}` });
+    });
+
+    const total = jobs.filter((j) => j.file).length;
+    let done = 0;
+    onProgress({ done, total });
+    const urls = await Promise.all(jobs.map(async (job) => {
+        if (!job.file) return '';
+        const file = await shrinkImage(job.file);
+        const url = await uploadFile(job.path(file), file);
+        done += 1;
+        onProgress({ done, total });
+        return url;
+    }));
+
+    const batch = writeBatch(db);
+    docEntries.forEach(([type], i) => {
+        batch.set(doc(collection(db, 'users', uid, 'documents')), {
+            type, fileUrl: urls[i], status: 'PENDING', uploadedAt: serverTimestamp(),
+        });
+    });
+    trucks.forEach((truck, i) => {
+        const base = docEntries.length + i * 2;
+        batch.set(truckRefs[i], truckRecordData(truck, urls[base], urls[base + 1]));
+    });
+    await batch.commit();
+};
+
 const createTruckRecord = async (uid, truckInput) => {
     const truckRef = doc(collection(db, 'users', uid, 'trucks'));
     const [operatingCardUrl, registrationUrl] = await Promise.all([
@@ -94,21 +160,7 @@ const createTruckRecord = async (uid, truckInput) => {
             : Promise.resolve(''),
     ]);
 
-    const truckData = {
-        brand: truckInput.brand,
-        model: truckInput.model,
-        type: truckInput.type, // one of TruckType (FLATBED | HEAVY_CARGO | REFRIGERATED | BOX_TRUCK | TANKER | LOW_LOADER | OTHER)
-        ...(truckInput.type === 'OTHER' ? { customType: truckInput.customType || '' } : {}),
-        capacityTons: Number(truckInput.capacityTons) || 0,
-        plateNumber: truckInput.plateNumber,
-        operatingCard: {
-            fileUrl: operatingCardUrl,
-            status: 'PENDING',
-            ...(truckInput.operatingCardExpiryDate ? { expiryDate: truckInput.operatingCardExpiryDate } : {}),
-        },
-        registration: { fileUrl: registrationUrl, status: 'PENDING' },
-        isSelectable: false,
-    };
+    const truckData = truckRecordData(truckInput, operatingCardUrl, registrationUrl);
     await setDoc(truckRef, truckData);
     return { id: truckRef.id, ...truckData };
 };
@@ -158,7 +210,7 @@ export const firebaseAuthService = {
      * 3) upload + record every required account-level document.
      * 4) for a carrier, add each truck with its own two papers.
      */
-    registerNewUser: async (payload) => {
+    registerNewUser: async (payload, onProgress) => {
         const isCompany = payload.accountType === 'COMPANY';
 
         const signUpRes = await call('signUp')({
@@ -182,31 +234,17 @@ export const firebaseAuthService = {
         // send is not a failure to register.
         sendEmailVerification(authUser, prepareAuthEmail()).catch((err) => console.warn('Email verification was not sent:', err?.code || err));
 
-        // Every uploaded document (payload.files, keyed by the stable
-        // DOCUMENT_KEYS constants — NATIONAL_ID, PUBLIC_DRIVING_LICENCE,
-        // COMMERCIAL_REGISTRATION, MANAGER_ID, which double as the account
-        // document `type` value the backend expects) actually gets
-        // uploaded to Storage and recorded in Firestore here.
-        // Only the four account-level types belong in users/{uid}/documents —
-        // truck papers are uploaded with their truck below. Anything else in
-        // payload.files is ignored rather than recorded under a type the
-        // admin dashboard can't name.
-        const accountDocumentTypes = Object.values(DOCUMENT_KEYS);
-        for (const [type, file] of Object.entries(payload.files || {})) {
-            if (!file || !accountDocumentTypes.includes(type)) continue;
-            const fileUrl = await uploadFile(`documents/${uid}/${type}_${Date.now()}${fileExtension(file)}`, file);
-            await setDoc(doc(collection(db, 'users', uid, 'documents')), {
-                type, fileUrl, status: 'PENDING', uploadedAt: serverTimestamp(),
-            });
-        }
-
-        // Each truck the carrier registered becomes its own document in the
-        // `trucks` subcollection — independent data and independent
-        // documents per truck, never collapsed onto the carrier record.
-        if (payload.role === 'CARRIER') {
-            for (const truckInput of payload.trucks || []) {
-                await createTruckRecord(uid, truckInput);
-            }
+        // The account exists from here on. If anything below fails or the
+        // page is closed, signing in again opens /register/complete, which
+        // saves the missing parts (see missingRegistrationParts).
+        try {
+            await saveRegistrationParts(uid, {
+                files: payload.files,
+                trucks: payload.role === 'CARRIER' ? (payload.trucks || []) : [],
+            }, onProgress);
+        } catch (err) {
+            console.error('Registration uploads failed after signUp', err);
+            throw Object.assign(err, { accountCreated: true });
         }
 
         return loadFullProfile(uid);
@@ -364,6 +402,13 @@ export const firebaseAuthService = {
             if (err.code === 'auth/too-many-requests') throw userError('errors.app.tooManyAttempts');
             throw err;
         }
+    },
+    /** Saves the documents/truck an interrupted sign-up is missing, for the signed-in user. */
+    completeRegistration: async (parts, onProgress) => {
+        const user = auth.currentUser;
+        if (!user) throw userError('errors.app.sessionExpiredRetry');
+        await saveRegistrationParts(user.uid, parts, onProgress);
+        return loadFullProfile(user.uid);
     },
     /** Deletes the signed-in account (INTEGRATION.md §21.1). Safe to call again after a failure. */
     deleteMyAccount: async () => (await call('deleteMyAccount')({ confirm: 'DELETE' })).data,

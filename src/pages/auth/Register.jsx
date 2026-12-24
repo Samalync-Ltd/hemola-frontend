@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import styles from './Auth.module.css';
 import { Input } from '../../components/common/Input';
@@ -37,6 +37,19 @@ export const Register = () => {
     
     const [errors, setErrors] = useState({});
     const [isLoading, setIsLoading] = useState(false);
+    // { done, total } while the documents upload; null before.
+    const [progress, setProgress] = useState(null);
+    // Set when signUp succeeded but the uploads didn't: the next submit only
+    // retries the uploads (the email is already taken by this account).
+    const [accountCreated, setAccountCreated] = useState(false);
+
+    // Closing the page mid-upload would leave the account without its papers.
+    useEffect(() => {
+        if (!isLoading) return undefined;
+        const warn = (e) => { e.preventDefault(); e.returnValue = ''; };
+        window.addEventListener('beforeunload', warn);
+        return () => window.removeEventListener('beforeunload', warn);
+    }, [isLoading]);
 
     const handleTextChange = (e) => setFormData({ ...formData, [e.target.name]: e.target.value });
     const handleFileChange = (name, file) => {
@@ -133,12 +146,22 @@ export const Register = () => {
                     }],
                 } : {}),
             };
-            await authService.registerNewUser(payload);
+            setProgress(null);
+            if (accountCreated) {
+                await authService.completeRegistration({ files: payload.files, trucks: payload.trucks || [] }, setProgress);
+            } else {
+                await authService.registerNewUser(payload, setProgress);
+            }
             setIsLoading(false);
             setStep(role === 'CARRIER' ? 6 : 5); // Review step
         } catch (err) {
             setIsLoading(false);
-            setErrors({ form: toUserMessage(err, t('auth.register.failed')) });
+            if (err?.accountCreated || accountCreated) {
+                setAccountCreated(true);
+                setErrors({ form: t('auth.register.uploadsFailed') });
+            } else {
+                setErrors({ form: toUserMessage(err, t('auth.register.failed')) });
+            }
         }
     };
 
@@ -279,6 +302,15 @@ export const Register = () => {
                 {t('auth.backToSignIn')}
               </Button>
             </div>)}
+
+          {isLoading && (
+            <div role="status" aria-live="polite" style={{ marginTop: 24, textAlign: 'center', color: 'var(--color-text-muted)', fontSize: 14 }}>
+              {progress && progress.total > 0
+                ? t('auth.register.uploading', { done: progress.done, total: progress.total })
+                : t('auth.register.creating')}
+              <div style={{ fontSize: 12, marginTop: 4 }}>{t('auth.register.dontClose')}</div>
+            </div>
+          )}
 
           {errors.form && (
             <div role="alert" style={{ marginTop: 24, padding: '12px 16px', borderRadius: 8, color: 'var(--color-error)', backgroundColor: 'rgba(239, 68, 68, 0.08)', border: '1px solid var(--color-error)' }}>

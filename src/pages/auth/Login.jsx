@@ -8,6 +8,7 @@ import { Button } from '../../components/common/Button';
 import { authService } from '../../services/api';
 import { toUserMessage } from '../../utils/errors';
 import { ForgotPasswordModal } from '../../components/auth/ForgotPasswordModal';
+import { isRegistrationIncomplete } from '../../utils/registration';
 
 // Where to go after signing in: `?next=` when it is a path on this site
 // (e.g. the payment return page), never another site.
@@ -69,6 +70,9 @@ export const Login = () => {
               setError(t('auth.login.adminPortal'));
             } else if (toDeletion) {
               navigate(next);
+            } else if (user.accountStatus === 'UNDER_REVIEW' && isRegistrationIncomplete(user)) {
+              // The sign-up was cut off before its documents or truck were saved.
+              navigate('/register/complete');
             } else if (user.accountStatus === 'UNDER_REVIEW') {
               // accountStatus (document review) and isSuspended (the operating
               // ban) are unrelated — this only ever gates on the former, per
