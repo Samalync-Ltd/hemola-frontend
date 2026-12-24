@@ -7,6 +7,7 @@ import { tripService } from '../../services/api';
 import { toUserMessage } from '../../utils/errors';
 import { useT } from '../../i18n';
 import { Loader } from '../../components/common/Loader';
+import { personName } from '../../i18n/catalog';
 export const TripRating = () => {
     const { tripId } = useParams();
     const navigate = useNavigate();
@@ -43,7 +44,7 @@ export const TripRating = () => {
     return (<div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '80vh' }}>
       <Card style={{ width: '100%', maxWidth: 500, textAlign: 'center', padding: 32 }}>
         <h2 style={{ marginBottom: 8 }}>{t('trips.rating.title', { id: trip.id })}</h2>
-        <p style={{ color: 'var(--color-text-muted)', marginBottom: 32 }}>{t('trips.rating.question', { name: trip.carrierName })}</p>
+        <p style={{ color: 'var(--color-text-muted)', marginBottom: 32 }}>{t('trips.rating.question', { name: personName(trip.carrierName) })}</p>
 
         <div style={{ display: 'flex', justifyContent: 'center', gap: 12, marginBottom: 32, direction: 'ltr' }}>
           {[1, 2, 3, 4, 5].map(star => (<button key={star} type="button" aria-label={t('trips.rating.stars', { count: star })} aria-pressed={star <= rating} onClick={() => setRating(star)} style={{

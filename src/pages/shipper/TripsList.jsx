@@ -9,6 +9,7 @@ import { tripService, authService } from '../../services/api';
 import { SkeletonRows } from '../../components/common/Loader';
 import { useT } from '../../i18n';
 import { formatRoute } from '../../utils/format';
+import { personName } from '../../i18n/catalog';
 export const TripsList = () => {
     const navigate = useNavigate();
     const { t } = useT();
@@ -30,7 +31,7 @@ export const TripsList = () => {
         { key: 'id', header: t('trips.columns.id'), render: (trip) => <strong>{trip.id}</strong> },
         { key: 'shipment', header: t('shipments.columns.id'), render: (trip) => trip.shipmentId },
         { key: 'route', header: t('shipments.columns.route'), render: (trip) => formatRoute(trip.pickupCity, trip.deliveryCity, 'arrowLeft') },
-        { key: 'carrier', header: t('offers.carrier'), render: (trip) => trip.carrierName },
+        { key: 'carrier', header: t('offers.carrier'), render: (trip) => personName(trip.carrierName) },
         { key: 'price', header: t('trips.columns.finalPrice'), render: (trip) => <PriceBlock amount={trip.finalPrice}/> },
         { key: 'status', header: t('trips.columns.status'), render: (trip) => <StatusBadge status={trip.overallStatus === 'CANCELLED' ? 'CANCELLED' : trip.currentStage}/> },
         {

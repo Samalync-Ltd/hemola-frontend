@@ -17,6 +17,10 @@ export const Login = () => {
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
     const next = safeNext(searchParams.get('next'));
+    // Back here right after deleting the account (INTEGRATION.md §21.1).
+    const justDeleted = searchParams.get('deleted') === '1';
+    // Accounts under review or rejected may still delete themselves (§21.1).
+    const toDeletion = next === '/account/delete';
     const { t } = useT();
     usePageTitle('auth.login.pageTitle');
     const [role, setRole] = useState('SHIPPER');
@@ -63,6 +67,8 @@ export const Login = () => {
             const user = await authService.login(identifier, pass, role);
             if (user.role === 'ADMIN') {
               setError(t('auth.login.adminPortal'));
+            } else if (toDeletion) {
+              navigate(next);
             } else if (user.accountStatus === 'UNDER_REVIEW') {
               // accountStatus (document review) and isSuspended (the operating
               // ban) are unrelated — this only ever gates on the former, per
@@ -101,6 +107,7 @@ export const Login = () => {
         </div>
 
         <form className={styles.form} onSubmit={handleLogin}>
+          {justDeleted && !error && <div role="status" style={{ color: 'var(--color-success)', marginBottom: 16, fontSize: 14, textAlign: 'center', fontWeight: 600 }}>{t('account.deletion.done')}</div>}
           {error && <div style={{ color: 'var(--color-error)', marginBottom: 16, fontSize: 14, textAlign: 'center' }}>{error}</div>}
 
           <Input label={t('auth.login.identifier')} placeholder={t('auth.login.identifierPlaceholder')} value={email} onChange={(e) => setEmail(e.target.value)} required/>

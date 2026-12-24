@@ -17,6 +17,7 @@ import { useT } from '../../i18n';
 import { useNames } from '../../i18n/catalog';
 import { Loader } from '../../components/common/Loader';
 import { useUnreadTripMessages } from '../../hooks/useUnreadTripMessages';
+import { personName } from '../../i18n/catalog';
 
 const stageOrder = [
     TripStageEnum.ASSIGNED,
@@ -154,7 +155,7 @@ export const TripTrack = () => {
           </div>
           <div>
             <div className="text-helper" style={{ fontSize: 12 }}>{t('trips.assignedCarrier')}</div>
-            <div style={{ fontWeight: 'bold', fontSize: 16 }}>{trip.carrierName || t('trips.carrierUnavailable')}</div>
+            <div style={{ fontWeight: 'bold', fontSize: 16 }}>{personName(trip.carrierName) || t('trips.carrierUnavailable')}</div>
           </div>
         </div>
       </Card>

@@ -12,6 +12,7 @@ import { formatDateTime, formatMoney, formatRating, formatRoute, formatWeight } 
 import { toUserMessage } from '../../utils/errors';
 import { useT } from '../../i18n';
 import { useNames } from '../../i18n/catalog';
+import { personName } from '../../i18n/catalog';
 
 /** Live: new offers, counters and the assignment appear without a refresh. */
 export const ReceivedOffers = () => {
@@ -40,7 +41,7 @@ export const ReceivedOffers = () => {
 
     const columns = [
         { key: 'carrier', header: t('offers.carrier'), render: (o) => (<div>
-        <div style={{ fontWeight: 700 }}>{o.carrierName}</div>
+        <div style={{ fontWeight: 700 }}>{personName(o.carrierName)}</div>
         <div style={{ fontSize: 12, color: 'var(--color-text-muted)' }}>
           ⭐ {formatRating(o.carrierRating, o.carrierCompletedTrips)} | {truckName(o.carrierTruckType)}
         </div>
